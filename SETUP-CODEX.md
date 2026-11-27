@@ -2,7 +2,7 @@
 
 For the ongoing project layout and verification workflow, see [ENVIRONMENT.md](ENVIRONMENT.md).
 
-Use this guide for the WSL work. [SETUP-MANUAL.md](SETUP-MANUAL.md) covers Windows, VS Code, and physical hardware. These guides describe the setup to perform next.
+Use this guide for the WSL work. [SETUP-MANUAL.md](SETUP-MANUAL.md) covers Windows, VS Code, and physical hardware.
 
 ## Environment overview
 
@@ -65,6 +65,10 @@ pio run -e uno
 
 5. Run the script from a fresh WSL shell with the Uno unplugged. Temporarily change an expected test result, confirm the script fails, restore it, and rerun the script. Confirm the Uno build produces firmware under `.pio/build/uno/` and record its flash and static RAM usage. With 2 KB of SRAM, account for any runtime pixel allocation and stack space as well.
 
+The initial `led-strip-controller` build was verified in Ubuntu 24.04.5 on WSL2 with PlatformIO Core 6.2.0. All three native tests passed. With an intentionally wrong expected value in a temporary project copy, `scripts/verify` used the default Core path with `pio` absent from `PATH`, exited with status 1, and stopped before the Uno build. The original project passed verification again.
+
+The Uno build produced `firmware.hex` and `firmware.elf` under `.pio/build/uno/`. It used 898 of 32,256 bytes of flash and 21 of 2,048 bytes of static SRAM, including the 12-byte pixel buffer. The remaining 2,027 bytes are available for the stack and any future dynamic allocations. Stack use was not measured.
+
 [PlatformIO Uno target](https://docs.platformio.org/en/stable/boards/atmelavr/uno.html) · [PlatformIO unit testing](https://docs.platformio.org/en/stable/advanced/unit-testing/index.html) · [Arduino memory guide](https://docs.arduino.cc/learn/programming/memory-guide/)
 
 ## 3. Add optional project tools
@@ -74,3 +78,5 @@ pio run -e uno
 - **USB serial in WSL.** After the user attaches the Uno from Windows, use `lsusb`, `pio device list`, and the device node's permissions to check access. If the node belongs to `dialout` and the WSL user lacks access, add the account with `sudo usermod -aG dialout $USER` and have the user refresh their WSL login. Confirm group membership with `id -nG` in the refreshed session. Upload only when the user is ready to write firmware to the attached board.
 
 [Wokwi project configuration](https://docs.wokwi.com/vscode/project-config) · [WS2812 strip model](https://docs.wokwi.com/parts/wokwi-led-strip) · [simavr](https://github.com/buserror/simavr) · [WSL USB setup](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)
+
+**2026-11-27.** Installed PlatformIO Core 6.2.0 in WSL and Wokwi Simulator 4.1.0 in VS Code’s WSL environment. Added `led-strip-controller/diagram.json` and `wokwi.toml` to preview the current firmware on the Uno’s built-in LED. All three native tests and the Uno build passed. Wokwi license activation and the first simulator run are pending.
