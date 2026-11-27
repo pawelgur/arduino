@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+if command -v pio >/dev/null 2>&1; then
+    pio_executable=pio
+elif [[ -x "$HOME/.platformio/penv/bin/pio" ]]; then
+    pio_executable="$HOME/.platformio/penv/bin/pio"
+else
+    printf 'PlatformIO Core was not found on PATH or at %s. See SETUP-CODEX.md in the Arduino workspace.\n' \
+        "$HOME/.platformio/penv/bin/pio" >&2
+    exit 127
+fi
+
+"$pio_executable" test -e native
+"$pio_executable" run -e uno
