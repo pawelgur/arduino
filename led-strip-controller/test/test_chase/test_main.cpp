@@ -3,36 +3,42 @@
 
 namespace {
 
-void assertFrame(const chase::Pixel (&pixels)[3], size_t litIndex) {
-    for (size_t i = 0; i < 3; ++i) {
-        TEST_ASSERT_EQUAL_UINT8(0, pixels[i].red);
-        TEST_ASSERT_EQUAL_UINT8(i == litIndex ? 32 : 0, pixels[i].green);
+constexpr size_t pixelCount = 60;
+chase::Pixel pixels[pixelCount];
+
+void assertFrame(size_t firstLit, size_t pastLastLit) {
+    for (size_t i = 0; i < pixelCount; ++i) {
+        const bool lit = i >= firstLit && i < pastLastLit;
+        TEST_ASSERT_EQUAL_UINT8(lit ? 96 : 0, pixels[i].red);
+        TEST_ASSERT_EQUAL_UINT8(lit ? 26 : 0, pixels[i].green);
         TEST_ASSERT_EQUAL_UINT8(0, pixels[i].blue);
     }
 }
 
+// The line stays put at 24 ms and advances one pixel at 25 ms.
 void testMovesOnStepBoundary() {
-    chase::Pixel pixels[3] = {{255, 255, 255}, {255, 255, 255}, {255, 255, 255}};
+    chase::render(24, pixels, pixelCount);
+    assertFrame(0, 18);
 
-    chase::render(249, pixels, 3);
-    assertFrame(pixels, 0);
-
-    chase::render(250, pixels, 3);
-    assertFrame(pixels, 1);
+    chase::render(25, pixels, pixelCount);
+    assertFrame(1, 19);
 }
 
-void testWrapsToFirstPixel() {
-    chase::Pixel pixels[3] = {};
+// The line shrinks as it exits the strip, then restarts at full length.
+void testClipsAtEndThenRestarts() {
+    chase::render(1075, pixels, pixelCount);
+    assertFrame(43, 60);
 
-    chase::render(749, pixels, 3);
-    assertFrame(pixels, 2);
+    chase::render(1499, pixels, pixelCount);
+    assertFrame(59, 60);
 
-    chase::render(750, pixels, 3);
-    assertFrame(pixels, 0);
+    chase::render(1500, pixels, pixelCount);
+    assertFrame(0, 18);
 }
 
+// A zero-pixel frame can be rendered with a null buffer.
 void testAcceptsEmptyBuffer() {
-    chase::render(250, nullptr, 0);
+    chase::render(25, nullptr, 0);
 }
 
 }
@@ -43,7 +49,7 @@ void tearDown() {}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testMovesOnStepBoundary);
-    RUN_TEST(testWrapsToFirstPixel);
+    RUN_TEST(testClipsAtEndThenRestarts);
     RUN_TEST(testAcceptsEmptyBuffer);
     return UNITY_END();
 }

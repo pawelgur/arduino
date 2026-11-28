@@ -20,11 +20,13 @@ When hardware access is needed, Codex should reattach the board from Ubuntu once
 
 3. From `led-strip-controller/` in Ubuntu, run `PLATFORMIO_SETTING_ENABLE_TELEMETRY=no pio device list`. Identify the Uno and verify read/write access on the listed port. Use a fresh WSL process if an existing shell predates a `dialout` group change.
 
+   If `getent group dialout` lists your account but `id -Gn` omits `dialout`, run the upload in a fresh WSL process or use `sg dialout -c 'pio run -e uno -t upload --upload-port <PORT>'` with the identified port.
+
 If Windows interop fails in the Codex sandbox with `UtilBindVsockAnyPort`, retry the command outside the sandbox using the tool's escalation option. The sandbox can also hide the USB device node during verification. [Microsoft WSL USB guide](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)
 
 ## `led-strip-controller`
 
-- The current sketch renders four pixels in memory and uses the green channel of the first pixel to drive the Uno's built-in LED. [Firmware source](led-strip-controller/src/main.cpp)
+- The controller uses the legacy 60-pixel NeoPixel-compatible strip on Uno D11 with GRB color order and a separate 5 V strip supply. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Firmware source](led-strip-controller/src/main.cpp) · [Legacy sketch](old-led-strip/led-strip.ino)
 
 ## `old-led-strip`
 
