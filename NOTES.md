@@ -26,7 +26,9 @@ If Windows interop fails in the Codex sandbox with `UtilBindVsockAnyPort`, retry
 
 ## `led-strip-controller`
 
-- The controller uses the legacy 60-pixel NeoPixel-compatible strip on Uno D11 with GRB color order and a separate 5 V strip supply. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Firmware source](led-strip-controller/src/main.cpp) · [Legacy sketch](old-led-strip/led-strip.ino)
+- The [controller architecture](led-strip-controller/ARCHITECTURE.md) describes how to map the three buttons to presets and variations, render the legacy looks, and preview and test frames on the host.
+- The controller uses the legacy 60-pixel NeoPixel-compatible strip on Uno D11 with GRB color order and a separate 5 V strip supply. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Board configuration](led-strip-controller/src/Board.h) · [Legacy sketch](old-led-strip/led-strip.ino)
+- The legacy full-strip pulse applies exponential ease-in to a sine wave. Its long dark interval is part of the look, especially at low BPM. [Pulse renderer](led-strip-controller/lib/StripController/src/animations/FullStripLight.cpp)
 
 ## `old-led-strip`
 

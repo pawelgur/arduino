@@ -1,34 +1,57 @@
-#include <Arduino.h>
-#include <Chase.h>
-#include <FastLED.h>
+#include "StripOutput.h"
+#include <InputFilters.h>
+#include <StripController.h>
 
 namespace {
 
-constexpr uint8_t dataPin = 11;
-constexpr size_t pixelCount = 60;
+    struct ControlButton {
+        uint8_t pin;
+        strip::Command command;
+        strip::Button filter;
+    };
 
-chase::Pixel pixels[pixelCount];
-CRGB stripPixels[pixelCount];
-uint32_t lastStep = UINT32_MAX;
+    ControlButton buttons[] = {
+        {board::previousPresetPin, strip::Command::PreviousPreset, {}},
+        {board::nextPresetPin, strip::Command::NextPreset, {}},
+        {board::variationPin, strip::Command::NextVariation, {}}
+    };
+    strip::TempoKnob knob;
+    strip::Controller controller;
+    strip::Pixel frame[board::pixelCount];
+
+    constexpr uint32_t frameIntervalMs = 25;
+    uint32_t lastFrameMs;
+
+    void pollInputs(uint32_t nowMs) {
+        for (auto& button : buttons) {
+            if (button.filter.pressed(digitalRead(button.pin) == LOW, nowMs)) {
+                controller.apply(button.command, nowMs);
+            }
+        }
+        uint16_t bpm;
+        if (knob.read(analogRead(board::tempoPin), controller.tempoLimit(), bpm)) {
+            controller.setTempo(bpm, nowMs);
+        }
+    }
 
 }
 
 void setup() {
-    FastLED.addLeds<NEOPIXEL, dataPin>(stripPixels, pixelCount);
-    FastLED.setDither(0);
+    for (const auto& button : buttons) {
+        pinMode(button.pin, INPUT_PULLUP);
+    }
+    output::begin();
+    lastFrameMs = millis() - frameIntervalMs;
 }
 
 void loop() {
-    const uint32_t elapsedMs = millis();
-    const uint32_t step = elapsedMs / chase::stepMs;
-    if (step == lastStep) {
-        return;
-    }
-    lastStep = step;
+    const uint32_t nowMs = millis();
+    pollInputs(nowMs);
 
-    chase::render(elapsedMs, pixels, pixelCount);
-    for (size_t i = 0; i < pixelCount; ++i) {
-        stripPixels[i].setRGB(pixels[i].red, pixels[i].green, pixels[i].blue);
+    const uint32_t sinceFrame = nowMs - lastFrameMs;
+    if (sinceFrame >= frameIntervalMs) {
+        lastFrameMs = nowMs - sinceFrame % frameIntervalMs;
+        controller.render(nowMs, frame, board::pixelCount);
+        output::present(frame);
     }
-    FastLED.show();
 }
