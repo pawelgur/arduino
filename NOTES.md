@@ -26,9 +26,10 @@ If Windows interop fails in the Codex sandbox with `UtilBindVsockAnyPort`, retry
 
 ## `led-strip-controller`
 
-- The [controller architecture](led-strip-controller/ARCHITECTURE.md) describes how to map the three buttons to presets and variations, render the legacy looks, and preview and test frames on the host.
+- The [controller architecture](led-strip-controller/ARCHITECTURE.md) describes how to select presets and variations with the physical buttons or IR remote, render the legacy looks, and preview and test frames on the host.
 - The controller uses the legacy 60-pixel NeoPixel-compatible strip on Uno D11 with GRB color order and a separate 5 V strip supply. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Board configuration](led-strip-controller/src/Board.h) · [Legacy sketch](old-led-strip/led-strip.ino)
 - The legacy full-strip pulse applies exponential ease-in to a sine wave. Its long dark interval is part of the look, especially at low BPM. [Pulse renderer](led-strip-controller/lib/StripController/src/animations/FullStripLight.cpp)
+- The legacy IR backup contains the 17-button command table. It starts at flash offset `0x3B1B` and stores each decoded command and its logical key as two little-endian words. Keys 13, 14, and 17 correspond to Left `0x08`, Right `0x5A`, and OK `0x1C`. [Legacy firmware backup](old-led-strip/arduino-backup-latest-with-IR.hex)
 
 ## `old-led-strip`
 

@@ -1,7 +1,27 @@
 #include "InputFilters.h"
-#include "StripController.h"
 
 namespace strip {
+
+    bool mapRemoteButton(uint16_t address, uint16_t button, Command& command) {
+        if (address != 0x00) {
+            return false;
+        }
+
+        // Command bytes from the legacy 17-button remote.
+        switch (button) {
+            case 0x08:
+                command = Command::PreviousPreset;
+                return true;
+            case 0x5A:
+                command = Command::NextPreset;
+                return true;
+            case 0x1C:
+                command = Command::NextVariation;
+                return true;
+            default:
+                return false;
+        }
+    }
 
     bool Button::pressed(bool down, uint32_t nowMs) {
         if (down != lastSample) {

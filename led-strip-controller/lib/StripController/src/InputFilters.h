@@ -1,8 +1,11 @@
 #pragma once
 
+#include "StripController.h"
 #include <stdint.h>
 
 namespace strip {
+
+    bool mapRemoteButton(uint16_t address, uint16_t button, Command& command);
 
     class Button {
     public:

@@ -1,3 +1,4 @@
+#include "IrInput.h"
 #include "StripOutput.h"
 #include <InputFilters.h>
 #include <StripController.h>
@@ -28,6 +29,10 @@ namespace {
                 controller.apply(button.command, nowMs);
             }
         }
+        strip::Command remoteCommand;
+        if (irInput::read(remoteCommand)) {
+            controller.apply(remoteCommand, nowMs);
+        }
         uint16_t bpm;
         if (knob.read(analogRead(board::tempoPin), controller.tempoLimit(), bpm)) {
             controller.setTempo(bpm, nowMs);
@@ -41,6 +46,7 @@ void setup() {
         pinMode(button.pin, INPUT_PULLUP);
     }
     output::begin();
+    irInput::begin();
     lastFrameMs = millis() - frameIntervalMs;
 }
 
@@ -52,6 +58,9 @@ void loop() {
     if (sinceFrame >= frameIntervalMs) {
         lastFrameMs = nowMs - sinceFrame % frameIntervalMs;
         controller.render(nowMs, frame, board::pixelCount);
-        output::present(frame);
+        // FastLED masks interrupts while sending pixels, so skip a frame during IR reception.
+        if (irInput::isIdle()) {
+            output::present(frame);
+        }
     }
 }

@@ -1,6 +1,6 @@
 # LED strip controller architecture
 
-**Arduino Uno R3.** The first implementation drives one 60-pixel RGB strip, three buttons (previous preset, next preset, next variation), and a tempo knob. A preset describes what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
+**Arduino Uno R3.** The controller drives one 60-pixel RGB strip and takes input from three buttons, an IR remote, and a tempo knob. A preset describes what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
 
 ### Available on the board
 
@@ -16,11 +16,17 @@ On preset 5, D10 cycles through **forward**, **reverse**, **alternating**, and *
 
 On preset 6, D10 toggles between **scattered pixels** (about one third lit) and **random lines** (eight pixels lit, ten dark, with one random offset for the strip). Both presets flash for the first half of each beat at 10–1,000 BPM. Re-entering Random flashes replays the sequence from its preset seed. [Beat-flash renderer](lib/StripController/src/animations/BeatFlashes.cpp)
 
+### IR remote
+
+Connect the 1838-style receiver module's signal output to **D7** and share ground with the Uno. The firmware expects the legacy 17-button remote's NEC address `0x00`. Left (`0x08`) selects the previous preset, Right (`0x5A`) selects the next preset, and OK (`0x1C`) selects the next variation. These are Arduino-IRremote's decoded command bytes. Holding a button triggers one selection. [Button mapping](lib/StripController/src/InputFilters.cpp) · [IR adapter](src/IrInput.cpp)
+
+FastLED disables interrupts for about 1.8 ms when sending the 60-pixel WS2812 frame. If the IR receiver is capturing a message at a frame deadline, the loop skips that LED update and keeps polling inputs. The next frame uses the current playback time. [Arduino-IRremote guidance](https://github.com/Arduino-IRremote/Arduino-IRremote/tree/v4.7.1#problems-with-neopixels-fastled-etc)
+
 ## One frame from knob to strip
 
 ```mermaid
 flowchart LR
-    Inputs[Three buttons and tempo knob] -->|semantic commands| Control[Control state]
+    Inputs[Buttons, IR remote and tempo knob] -->|semantic commands| Control[Control state]
     Clock[Clock] --> Timing[Playback timing]
     Control -->|tempo and preset changes| Timing
     Control -->|animation and resolved parameters| Render[Renderer]
@@ -31,7 +37,7 @@ flowchart LR
 
 | Part | Owns | Contract |
 | --- | --- | --- |
-| Input adapters | Pin reads, button debouncing, knob calibration and jitter filtering | Emit previous preset, next preset, next variation and set tempo commands. A held button produces one selection. |
+| Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit previous preset, next preset, next variation and set tempo commands. A held button produces one selection. |
 | Control | A small table of built-in presets, current selection and validated live parameters | Resolve commands into one consistent set of values for a frame. Keep tempo within the active variation’s supported range. Choose a valid default at startup. |
 | Playback timing | Previous timestamp, time within the preset, whole beats and fractional beat phase | Accept an explicit millisecond timestamp. Give all effects in a frame the same time sample. |
 | Renderer | Pattern geometry, color and intensity calculations | Fill a caller-owned view of consecutive RGB pixels. Its length defines the drawable strip. Index zero is the logical start. Each channel is an unsigned byte. |
@@ -96,7 +102,7 @@ If a future installation divides a strip into independently controlled zones, pa
 1. **Verify the moving line.** Check the 18-pixel width, clipped exit and restart at the beat boundary. [Native controller tests](test/test_controller/test_main.cpp)
 2. **Build the first playable set.** Exercise steady, blink and pulse on the full-strip preset and the three moving-line variations. Send the three button commands and tempo edits directly in native tests. Check navigation wrap in both directions, default variation on preset entry, phase continuity on a variation change, and the exact blinking-sweep frames above. Cover oscillation endpoints, a one-pixel strip and oversized width.
 3. **Verify timing independently.** Feed synthetic timestamps through tempo edits, skipped frames and clock rollover. Compare the final phase for many short updates against one long update over the same constant-tempo interval. For each firmware change, run `./scripts/verify` from this project to execute Unity tests on the host and link the Uno firmware. Physical color order and achievable refresh rate need a strip-level check. [Verification script](scripts/verify)
-4. **Extend when a preset calls for it.** Repeated segments, seeded sparkles and fading profiles exercise different rendering rules. Later, an IR or serial adapter can emit existing control commands. A music source can supply tempo estimates and timestamped beat events to playback timing. The beat event supplies alignment as well as speed. Select one tempo source at a time so knob noise cannot override audio sync.
+4. **Extend when a preset calls for it.** Repeated segments, seeded sparkles and fading profiles exercise different rendering rules. A future serial adapter can emit the same control commands as the IR adapter. A music source can supply tempo estimates and timestamped beat events to playback timing. The beat event supplies alignment as well as speed. Select one tempo source at a time so knob noise cannot override audio sync.
 
 ## Optional desktop preview
 

@@ -299,6 +299,19 @@ namespace {
         TEST_ASSERT_TRUE(button.pressed(true, 545));
     }
 
+    // The legacy remote maps only Left, Right, and OK at its NEC address.
+    void testRemoteButtonMapping() {
+        Command command;
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x08, command));
+        TEST_ASSERT_TRUE(command == Command::PreviousPreset);
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x5A, command));
+        TEST_ASSERT_TRUE(command == Command::NextPreset);
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x1C, command));
+        TEST_ASSERT_TRUE(command == Command::NextVariation);
+        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x18, command));
+        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x01, 0x08, command));
+    }
+
     // The knob accepts its initial position, filters jitter and reaches both endpoints.
     void testKnobMapping() {
         strip::TempoKnob knob;
@@ -336,6 +349,7 @@ int main() {
     RUN_TEST(testClockRolloverAndSkippedFrames);
     RUN_TEST(testRenderBoundsAndColor);
     RUN_TEST(testButtonDebounce);
+    RUN_TEST(testRemoteButtonMapping);
     RUN_TEST(testKnobMapping);
     return UNITY_END();
 }
