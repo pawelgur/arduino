@@ -9,6 +9,7 @@ namespace {
 
     using strip::Command;
     using strip::Controller;
+    using strip::Group;
     using strip::Pixel;
 
     constexpr size_t frameSize = 20;
@@ -30,27 +31,25 @@ namespace {
         }
     }
 
-    // Startup is steady, blink follows the current beat, and variations wrap to steady.
-    void testFullStripVariations() {
+    // Steady and blink are distinct animations, and * leaves their playback alone.
+    void testFullStripSelection() {
         Controller controller;
         assertFill(controller, 0, orange);
-        controller.apply(Command::NextVariation, 249);
-        assertFill(controller, 249, orange);
-        assertFill(controller, 250, black);
-        assertFill(controller, 500, orange);
-        controller.apply(Command::NextVariation, 500);
-        assertFill(controller, 500, black);
-        assertFill(controller, 625, {3, 1, 0});
-        assertFill(controller, 750, orange);
-        assertFill(controller, 875, {3, 1, 0});
-        controller.apply(Command::NextVariation, 875);
-        assertFill(controller, 1000, orange);
+        controller.apply(Command::NextVariation, 200);
+        assertFill(controller, 300, orange);
+        controller.apply({Command::SelectAnimation, 2}, 300);
+        assertFill(controller, 549, orange);
+        controller.apply(Command::NextVariation, 550);
+        assertFill(controller, 550, black);
+        assertFill(controller, 800, orange);
+        controller.apply(Command::PreviousAnimation, 1000);
+        assertFill(controller, 1300, orange);
     }
 
     // Changing tempo halfway through the beat preserves phase and clamps both limits.
     void testLiveTempo() {
         Controller controller;
-        controller.apply(Command::NextVariation, 0);
+        controller.apply({Command::SelectAnimation, 2}, 0);
         controller.setTempo(60, 250);
         assertFill(controller, 749, black);
         assertFill(controller, 750, orange);
@@ -65,7 +64,7 @@ namespace {
     // At maximum blink tempo each on/off interval appears at the 25 ms frame cadence.
     void testFastBlink() {
         Controller controller;
-        controller.apply(Command::NextVariation, 0);
+        controller.apply({Command::SelectAnimation, 2}, 0);
         TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
         controller.setTempo(controller.tempoLimit(), 0);
         for (uint32_t beat = 0; beat < 5; ++beat) {
@@ -75,17 +74,16 @@ namespace {
             assertFill(controller, firstOnFrame, orange);
             assertFill(controller, firstOffFrame, black);
         }
-        controller.apply(Command::NextVariation, 300);
+        controller.apply({Command::SelectAnimation, 3}, 300);
         TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
         assertFill(controller, 450, orange);
     }
 
-    // At 10 BPM the pulse stays black through the first eighth, then peaks at half a beat.
-    void testSlowPulse() {
+    // Uncategorized animation 3 stays dark through the first eighth of a beat and peaks halfway.
+    void testFullStripPulse() {
         Controller controller;
+        controller.apply({Command::SelectAnimation, 3}, 0);
         controller.setTempo(10, 0);
-        controller.apply(Command::NextVariation, 0);
-        controller.apply(Command::NextVariation, 0);
         assertFill(controller, 750, black);
         assertFill(controller, 1500, {3, 1, 0});
         assertFill(controller, 3000, orange);
@@ -99,10 +97,10 @@ namespace {
         }
     }
 
-    // The new preset clips at the last pixel, follows tempo edits, and cycles through all variations.
+    // Line selections keep their own motion rules and the live knob tempo.
     void testMovingLineControls() {
         Controller controller;
-        controller.apply(Command::NextPreset, 100);
+        controller.apply(Command::forGroup(Group::Background), 100);
         controller.render(350, frame, frameSize);
         assertLine(frame, frameSize, 10, 20);
         controller.setTempo(60, 350);
@@ -110,18 +108,14 @@ namespace {
         assertLine(frame, frameSize, 19, 20);
         controller.render(850, frame, frameSize);
         assertLine(frame, frameSize, 0, 18);
-        controller.apply(Command::NextVariation, 1350);
+        controller.apply({Command::SelectAnimation, 2}, 850);
         controller.render(1350, frame, frameSize);
         assertLine(frame, frameSize, 2, 20);
-        controller.apply(Command::NextVariation, 1350);
+        controller.apply(Command::forGroup(Group::PostDrop), 1350);
         TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
-        assertFill(controller, 1350, black);
-        controller.render(1850, frame, frameSize);
-        assertLine(frame, frameSize, 15, 20);
-        controller.apply(Command::NextVariation, 1850);
-        TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
-        controller.render(1850, frame, frameSize);
-        assertLine(frame, frameSize, 0, 18);
+        assertFill(controller, 1850, black);
+        controller.render(2600, frame, frameSize);
+        assertLine(frame, frameSize, 5, 20);
     }
 
     // The documented eight-pixel sweep continues moving through the dark half of the beat.
@@ -155,33 +149,93 @@ namespace {
         strip::renderMovingLine(strip::LineMotion::Oscillating, 18, orange, time, nullptr, 0);
     }
 
-    // Preset navigation wraps, resets local time and variation, and retains live tempo.
-    void testPresetNavigation() {
+    // The four groups wrap in both directions and start at animation 1 on first entry.
+    void testGroupNavigation() {
         Controller controller;
-        controller.setTempo(60, 0);
-        controller.apply(Command::NextVariation, 0);
-        controller.apply(Command::PreviousPreset, 875);
-        assertFill(controller, 875, black);
-        controller.apply(Command::NextVariation, 880);
-        assertFill(controller, 880, black);
-        // Moving backward from Off wraps through the four presets above Moving line.
-        for (int i = 0; i < 5; ++i) {
-            controller.apply(Command::PreviousPreset, 900);
-        }
-        controller.render(950, frame, frameSize);
-        assertColor(black, frame[0]);
+        controller.apply(Command::NextGroup, 100);  // U → B
+        controller.render(100, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+        controller.apply(Command::NextGroup, 200);  // B → P
+        controller.render(200, frame, frameSize);
         assertColor(orange, frame[1]);
-        assertColor(orange, frame[18]);
-        assertColor(black, frame[19]);
-        for (int i = 0; i < 5; ++i) {
-            controller.apply(Command::NextPreset, 950);
-        }
-        assertFill(controller, 950, black);
-        controller.apply(Command::NextPreset, 1000);
-        assertFill(controller, 1500, orange);
-        controller.apply(Command::NextVariation, 1500);
-        assertFill(controller, 1999, black);
-        assertFill(controller, 2000, orange);
+        assertColor(black, frame[2]);
+        controller.apply(Command::NextGroup, 300);  // P → D
+        TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
+        controller.render(300, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+        controller.apply(Command::NextGroup, 400);  // D → U
+        assertFill(controller, 400, orange);
+        controller.apply(Command::NextGroup, 500);  // U → B
+        controller.render(500, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+        controller.apply(Command::PreviousGroup, 600);  // B → U
+        assertFill(controller, 600, orange);
+    }
+
+    // Both group buttons and IR navigation recall each group's most recent animation number.
+    void testGroupRecall() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        controller.apply(Command::NextAnimation, 0);
+        controller.apply(Command::NextGroup, 50);
+        controller.apply({Command::SelectAnimation, 3}, 50);
+        Pixel randomSegments[frameSize];
+        controller.render(50, randomSegments, frameSize);
+
+        controller.apply(Command::PreviousGroup, 100);
+        controller.render(350, frame, frameSize);
+        assertLine(frame, frameSize, 2, 20);
+        controller.apply(Command::NextGroup, 400);
+        controller.render(400, frame, frameSize);
+        TEST_ASSERT_EQUAL_MEMORY(randomSegments, frame, sizeof(frame));
+        controller.apply(Command::forGroup(Group::Background), 450);
+        controller.render(700, frame, frameSize);
+        assertLine(frame, frameSize, 2, 20);
+    }
+
+    // Animation arrows wrap within one group and invalid digits preserve playback.
+    void testAnimationNavigation() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 10);
+        controller.apply(Command::PreviousAnimation, 20);
+        controller.render(20, frame, frameSize);
+        assertLine(frame, frameSize, 9, 11);
+        TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
+        controller.apply(Command::NextAnimation, 30);
+        controller.render(30, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+        controller.apply({Command::SelectAnimation, 3}, 100);
+        controller.apply({Command::SelectAnimation, 9}, 350);
+        controller.render(350, frame, frameSize);
+        assertColor(orange, frame[7]);
+    }
+
+    // Blackout toggles without resetting the animation, variation or beat phase.
+    void testBlackoutAndWake() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        controller.apply({Command::SelectAnimation, 3}, 0);
+        controller.apply(Command::NextVariation, 0);
+        controller.apply(Command::ToggleBlackout, 100);
+        assertFill(controller, 100, black);
+        controller.apply(Command::NextVariation, 150);
+        controller.apply({Command::SelectAnimation, 6}, 200);
+        assertFill(controller, 249, black);
+        controller.apply(Command::ToggleBlackout, 250);
+        controller.render(250, frame, frameSize);
+        assertColor(orange, frame[12]);
+        assertColor(black, frame[7]);
+        controller.apply(Command::ToggleBlackout, 275);
+        controller.apply(Command::NextAnimation, 300);
+        controller.render(300, frame, frameSize);
+        assertLine(frame, frameSize, 9, 11);
+        controller.apply(Command::ToggleBlackout, 400);
+        controller.apply({Command::SelectAnimation, 2}, 500);
+        controller.render(500, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+        controller.apply(Command::ToggleBlackout, 600);
+        controller.apply(Command::forGroup(Group::Uncategorized), 700);
+        assertFill(controller, 700, orange);
     }
 
     // Two repeating heads advance one pitch per beat, with cubic tails mirrored in reverse.
@@ -223,11 +277,11 @@ namespace {
         strip::renderFadingLines(strip::FadeMotion::CenterOut, orange, 0, nullptr, 0);
     }
 
-    // D10 wraps within each fading preset, and entering Center fades restarts in center-out.
+    // Fading lines cycles directions and each Center fades motion has its own number.
     void testFadingLineControls() {
         Controller controller;
-        controller.apply(Command::NextPreset, 0);
-        controller.apply(Command::NextPreset, 0);
+        controller.apply(Command::forGroup(Group::Background), 0);
+        controller.apply({Command::SelectAnimation, 3}, 0);
         controller.setTempo(60, 0);
         controller.render(500, frame, frameSize);
         TEST_ASSERT_EQUAL_UINT16(150, controller.tempoLimit());
@@ -238,25 +292,34 @@ namespace {
         controller.apply(Command::NextVariation, 500);
         controller.render(500, frame, frameSize);
         assertColor(orange, frame[7]);
-        controller.apply(Command::NextPreset, 500);
-        controller.render(500, frame, frameSize);
+        controller.apply(Command::NextVariation, 500);
+        controller.apply(Command::NextGroup, 500);
+        controller.apply(Command::PreviousGroup, 500);
+        controller.render(1000, frame, frameSize);
+        assertColor(orange, frame[7]);
+
+        controller.apply({Command::SelectAnimation, 4}, 1000);
+        controller.render(1000, frame, frameSize);
         assertLine(frame, frameSize, 9, 11);
         TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
-        controller.render(1000, frame, frameSize);
+        controller.render(1500, frame, frameSize);
         assertColor(orange, frame[4]);
-        controller.apply(Command::NextVariation, 1000);
-        controller.render(1000, frame, frameSize);
+        controller.apply(Command::NextVariation, 1500);
+        controller.render(1500, frame, frameSize);
+        assertColor(orange, frame[4]);
+
+        controller.apply({Command::SelectAnimation, 5}, 1500);
+        controller.apply(Command::NextVariation, 2000);
+        controller.render(2000, frame, frameSize);
         assertColor(orange, frame[0]);
-        controller.apply(Command::NextVariation, 1000);
-        controller.render(1000, frame, frameSize);
-        assertColor(orange, frame[4]);
+        assertColor(orange, frame[frameSize - 1]);
     }
 
     // Rollover and sparse sampling yield the same phase as frequent updates.
     void testClockRolloverAndSkippedFrames() {
         const uint32_t start = UINT32_MAX - 99;
         Controller controller(start);
-        controller.apply(Command::NextVariation, start);
+        controller.apply({Command::SelectAnimation, 2}, start);
         assertFill(controller, 150, black);
         assertFill(controller, 400, orange);
 
@@ -299,16 +362,29 @@ namespace {
         TEST_ASSERT_TRUE(button.pressed(true, 545));
     }
 
-    // The legacy remote maps only Left, Right, and OK at its NEC address.
+    // The legacy NEC remote maps all 15 active keys and ignores OK, # and other addresses.
     void testRemoteButtonMapping() {
+        const struct {
+            uint8_t button;
+            Command expected;
+        } keys[] = {
+            {0x18, Command::PreviousGroup}, {0x52, Command::NextGroup},
+            {0x08, Command::PreviousAnimation}, {0x5A, Command::NextAnimation},
+            {0x16, Command::NextVariation}, {0x19, Command::ToggleBlackout},
+            {0x45, {Command::SelectAnimation, 1}}, {0x46, {Command::SelectAnimation, 2}},
+            {0x47, {Command::SelectAnimation, 3}}, {0x44, {Command::SelectAnimation, 4}},
+            {0x40, {Command::SelectAnimation, 5}}, {0x43, {Command::SelectAnimation, 6}},
+            {0x07, {Command::SelectAnimation, 7}}, {0x15, {Command::SelectAnimation, 8}},
+            {0x09, {Command::SelectAnimation, 9}}
+        };
         Command command;
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x08, command));
-        TEST_ASSERT_TRUE(command == Command::PreviousPreset);
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x5A, command));
-        TEST_ASSERT_TRUE(command == Command::NextPreset);
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x1C, command));
-        TEST_ASSERT_TRUE(command == Command::NextVariation);
-        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x18, command));
+        for (const auto& key : keys) {
+            TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, key.button, command));
+            TEST_ASSERT_EQUAL_UINT8(key.expected.type, command.type);
+            TEST_ASSERT_EQUAL_UINT8(key.expected.selection, command.selection);
+        }
+        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x1C, command));
+        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x0D, command));
         TEST_ASSERT_FALSE(strip::mapRemoteButton(0x01, 0x08, command));
     }
 
@@ -335,11 +411,14 @@ void tearDown() {}
 
 int main() {
     UNITY_BEGIN();
-    RUN_TEST(testFullStripVariations);
+    RUN_TEST(testFullStripSelection);
     RUN_TEST(testLiveTempo);
     RUN_TEST(testFastBlink);
-    RUN_TEST(testSlowPulse);
-    RUN_TEST(testPresetNavigation);
+    RUN_TEST(testFullStripPulse);
+    RUN_TEST(testGroupNavigation);
+    RUN_TEST(testGroupRecall);
+    RUN_TEST(testAnimationNavigation);
+    RUN_TEST(testBlackoutAndWake);
     RUN_TEST(testFadingSegments);
     RUN_TEST(testCenterFades);
     RUN_TEST(testFadingLineControls);

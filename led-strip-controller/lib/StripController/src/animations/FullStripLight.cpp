@@ -29,6 +29,7 @@ namespace strip {
 
     }
 
+    // U:1 Full strip (Steady), U:2 Full strip blink (Blink), U:3 Full strip pulse (Pulse).
     void renderFullStripLight(Brightness brightness, Pixel color, uint16_t phase,
                               Pixel* pixels, size_t count) {
         const uint8_t level = intensity(brightness, phase);

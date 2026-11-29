@@ -20,16 +20,19 @@ When hardware access is needed, Codex should reattach the board from Ubuntu once
 
 3. From `led-strip-controller/` in Ubuntu, run `PLATFORMIO_SETTING_ENABLE_TELEMETRY=no pio device list`. Identify the Uno and verify read/write access on the listed port. Use a fresh WSL process if an existing shell predates a `dialout` group change.
 
+   The serial port can appear shortly after `usbipd attach` returns. If the first device list is empty, check again before running `./deploy.sh`.
+
    If `getent group dialout` lists your account but `id -Gn` omits `dialout`, run the upload in a fresh WSL process or use `sg dialout -c 'pio run -e uno -t upload --upload-port <PORT>'` with the identified port.
 
 If Windows interop fails in the Codex sandbox with `UtilBindVsockAnyPort`, retry the command outside the sandbox using the tool's escalation option. The sandbox can also hide the USB device node during verification. [Microsoft WSL USB guide](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)
 
 ## `led-strip-controller`
 
-- The [controller architecture](led-strip-controller/ARCHITECTURE.md) describes how to select presets and variations with the physical buttons or IR remote, render the legacy looks, and preview and test frames on the host.
-- The controller uses the legacy 60-pixel NeoPixel-compatible strip on Uno D11 with GRB color order and a separate 5 V strip supply. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Board configuration](led-strip-controller/src/Board.h) · [Legacy sketch](old-led-strip/led-strip.ino)
+- Update the animation library, firmware catalog and renderer source comments together when adding, moving or renumbering animations. The group letter and number tie the library entry to the physical group button and IR number key. [Animation library](led-strip-controller/ARCHITECTURE.md#animation-library)
+- The controller uses the legacy 60-pixel NeoPixel-compatible strip with GRB color order and a separate 5 V strip supply. Strip data is on Uno D12. The moving line uses the legacy 18-pixel length and clips at the far end before restarting. [Board configuration](led-strip-controller/src/Board.h) · [Legacy sketch](old-led-strip/led-strip.ino)
 - The legacy full-strip pulse applies exponential ease-in to a sine wave. Its long dark interval is part of the look, especially at low BPM. [Pulse renderer](led-strip-controller/lib/StripController/src/animations/FullStripLight.cpp)
-- The legacy IR backup contains the 17-button command table. It starts at flash offset `0x3B1B` and stores each decoded command and its logical key as two little-endian words. Keys 13, 14, and 17 correspond to Left `0x08`, Right `0x5A`, and OK `0x1C`. [Legacy firmware backup](old-led-strip/arduino-backup-latest-with-IR.hex)
+- The legacy IR backup contains the 17-button command table. It starts at flash offset `0x3B1B` and stores each decoded command and its logical key as two little-endian words. The command bytes match the Arduino-IRremote example for the 17-key KEYES clone. [Legacy firmware backup](old-led-strip/arduino-backup-latest-with-IR.hex) · [Example mapping](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/examples/IRDispatcherDemo/DemoIRCommandMapping.h)
+- The Uno bootloader drives D13 to flash the built-in LED, and IRremote 4.7.1 configures `LED_BUILTIN` as an output even with runtime feedback disabled. [Uno bootloader](https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/bootloaders/optiboot/optiboot_atmega328.lst) · [IRremote receiver setup](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/src/IRReceive.hpp)
 
 ## `old-led-strip`
 

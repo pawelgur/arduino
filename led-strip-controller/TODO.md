@@ -1,18 +1,4 @@
 ## IDEAS to explore
-- start grouping animations into background [e.g. fading lines, lines, etc], slow [e.g. slow pulse], high intensity pre-drop [e.g. strobe, random blink with increasing intensity], post drop [?]
-    - this will be the main control panel layout logic, note: not set in stone, may change often and same animation used in different context 
-    - off
-    - uncategorized
-        full strip, full strip blink
-    - background
-        moving line, oscilating line, fading lines, center fades, 
-    - slow
-        full strip pulse
-    - high intensity pre-drop
-        blinking segments (alternating), random flash pixels, random flash segments
-    - high intensity post-drop
-        blinking moving line, blinking segments (moving),
-
 - setup an extended controller with IR remote + basic 8x8 led screen (to select group and a specific animation/variation by number)
 - "reset beat" button - reset current animation beat to now (especially useful for syncing slow animation to slow beat manually)
 - add another knob to control extra params (e.g. dynamic line position offset to experiment with random position changes)
@@ -26,6 +12,7 @@
     - center fade: faded lines should "continue" past border
     - blinking moving segments: quite versatile - dynamically lowering bpm and then ramping up looks nice on drops
 - jerking-displacement movements into line (looks nice when matches some random sound on top of constant beat)
+- random broken blink/stutter effect on background animations (like it's breaking up, may look good on some occasions)
 - blink
     !!! blinking random elements look nice, try blinking moving lines (not just constantly visible line)
 - reverse of sparkles - turn on whole strip and fade random pixels (seen in real events)

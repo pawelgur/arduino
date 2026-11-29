@@ -59,12 +59,13 @@ namespace {
         assertFrame(FlashPattern::RandomLines, 1, 0, "#..........########.....");
     }
 
-    // Physical preset and variation commands expose both flash presets at the fast blink limit.
+    // Moving, alternating and random flashes have separate selections at up to 1,000 BPM.
     void testFlashControls() {
+        using strip::Command;
+        using strip::Group;
         strip::Controller controller;
-        for (int i = 0; i < 4; ++i) {
-            controller.apply(strip::Command::NextPreset, 0);
-        }
+        controller.apply(Command::forGroup(Group::PostDrop), 0);
+        controller.apply({Command::SelectAnimation, 2}, 0);
         Pixel pixels[24];
         TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
         controller.setTempo(1000, 0);
@@ -72,29 +73,42 @@ namespace {
         for (auto pixel : pixels) {
             TEST_ASSERT_EQUAL_UINT8(0, pixel.red);
         }
-        const uint8_t firstLit[] = {1, 0, 3, 6, 1};
-        for (auto expected : firstLit) {
-            controller.render(60, pixels, 24);
+        const auto assertFirstLit = [&](uint32_t nowMs, size_t expected) {
+            controller.render(nowMs, pixels, 24);
             size_t i = 0;
             while (i < 24 && pixels[i].red == 0) {
                 ++i;
             }
             TEST_ASSERT_EQUAL_UINT32(expected, i);
-            controller.apply(strip::Command::NextVariation, 60);
-        }
-        controller.apply(strip::Command::NextPreset, 60);
-        TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
+        };
+        assertFirstLit(60, 1);
+        controller.apply(Command::NextVariation, 60);
+        assertFirstLit(60, 0);
+        controller.apply(Command::NextVariation, 60);
+        assertFirstLit(60, 1);
+
+        controller.apply(Command::forGroup(Group::PreDrop), 60);
+        assertFirstLit(120, 3);
+        controller.apply(Command::NextVariation, 120);
+        assertFirstLit(120, 6);
+        controller.apply(Command::NextVariation, 120);
+        assertFirstLit(120, 3);
+
+        controller.apply({Command::SelectAnimation, 2}, 120);
         Pixel scattered[24];
-        controller.render(60, scattered, 24);
-        controller.apply(strip::Command::NextVariation, 60);
-        controller.render(60, pixels, 24);
+        controller.render(120, scattered, 24);
+        controller.apply(Command::NextVariation, 120);
+        controller.render(120, pixels, 24);
+        TEST_ASSERT_EQUAL_MEMORY(scattered, pixels, sizeof(pixels));
+        controller.apply(Command::NextAnimation, 120);
+        controller.render(120, pixels, 24);
         size_t lit = 0;
         for (size_t i = 0; i < 18; ++i) {
             lit += pixels[i].red != 0;
         }
         TEST_ASSERT_EQUAL_UINT32(8, lit);
-        controller.apply(strip::Command::NextVariation, 60);
-        controller.render(60, pixels, 24);
+        controller.apply(Command::PreviousAnimation, 180);
+        controller.render(180, pixels, 24);
         TEST_ASSERT_EQUAL_MEMORY(scattered, pixels, sizeof(pixels));
     }
 

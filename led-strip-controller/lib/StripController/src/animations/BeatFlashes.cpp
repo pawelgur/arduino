@@ -30,6 +30,9 @@ namespace strip {
 
     }
 
+    // P:1 Blinking segments (alternating) uses Alternating and NarrowAlternating.
+    // P:2 Random flash pixels uses Scattered. P:3 Random flash segments uses RandomLines.
+    // D:2 Blinking segments (moving) uses Forward and Reverse.
     void renderBeatFlashes(FlashPattern pattern, Pixel color, uint32_t seed, const Playback& playback,
                            Pixel* pixels, size_t count) {
         if (playback.phase >= unitsPerBeat / 2) {

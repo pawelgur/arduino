@@ -9,18 +9,34 @@ namespace strip {
 
         // Command bytes from the legacy 17-button remote.
         switch (button) {
-            case 0x08:
-                command = Command::PreviousPreset;
+            case 0x18:  // Up
+                command = Command::PreviousGroup;
                 return true;
-            case 0x5A:
-                command = Command::NextPreset;
+            case 0x52:  // Down
+                command = Command::NextGroup;
                 return true;
-            case 0x1C:
+            case 0x08:  // Left
+                command = Command::PreviousAnimation;
+                return true;
+            case 0x5A:  // Right
+                command = Command::NextAnimation;
+                return true;
+            case 0x16:  // *
                 command = Command::NextVariation;
                 return true;
-            default:
-                return false;
+            case 0x19:  // 0
+                command = Command::ToggleBlackout;
+                return true;
         }
+
+        constexpr uint8_t numberButtons[] = {0x45, 0x46, 0x47, 0x44, 0x40, 0x43, 0x07, 0x15, 0x09};
+        for (uint8_t i = 0; i < sizeof(numberButtons); ++i) {
+            if (button == numberButtons[i]) {
+                command = {Command::SelectAnimation, uint8_t(i + 1)};
+                return true;
+            }
+        }
+        return false;
     }
 
     bool Button::pressed(bool down, uint32_t nowMs) {

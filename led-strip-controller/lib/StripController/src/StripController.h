@@ -10,7 +10,24 @@ namespace strip {
     constexpr uint16_t maxPulseBpm = 200;
     constexpr uint16_t maxBlinkBpm = 1000;
 
-    enum class Command { PreviousPreset, NextPreset, NextVariation };
+    enum class Group : uint8_t { Background, PreDrop, PostDrop, Uncategorized, Count };
+
+    struct Command {
+        enum Type : uint8_t {
+            PreviousGroup, NextGroup, SelectGroup,
+            PreviousAnimation, NextAnimation, SelectAnimation, NextVariation, ToggleBlackout
+        };
+
+        Command() = default;
+        constexpr Command(Type type, uint8_t selection = 0) : type(type), selection(selection) {}
+
+        static constexpr Command forGroup(Group group) {
+            return {SelectGroup, static_cast<uint8_t>(group)};
+        }
+
+        Type type;
+        uint8_t selection;
+    };
 
     class Controller {
     public:
@@ -27,8 +44,10 @@ namespace strip {
         Playback playback;
         uint32_t lastMs;
         uint16_t tempo = 120;
-        uint8_t preset = 1;  // Start on Full-strip light, one step forward from Off.
+        uint8_t groupIndex = static_cast<uint8_t>(Group::Uncategorized);
+        uint8_t selectedAnimations[static_cast<uint8_t>(Group::Count)]{};
         uint8_t variation = 0;
+        bool off = false;
     };
 
 }
