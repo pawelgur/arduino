@@ -5,6 +5,7 @@ Record reusable findings with enough context to verify them later. Link to the r
 ## Workspace
 
 - The active PlatformIO LED strip project lives in `led-strip-controller/`. The earlier Arduino IDE sketch and compiled firmware backup live in `old-led-strip/`.
+- If verification fails on a read-only `~/.platformio/platforms.lock`, copy the cached `platforms` and `packages` directories into a writable temporary directory and point `PLATFORMIO_CORE_DIR` there when running `./scripts/verify`.
 
 ### Reattach the Arduino Uno after a WSL restart or USB unplug
 

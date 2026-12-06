@@ -65,11 +65,14 @@ namespace strip {
         constexpr uint32_t flashSeed = 0x76ac218bU;
         constexpr size_t lineLength = 18;
         constexpr Pixel lightColor{96, 26, 0};
+        constexpr uint16_t blackoutFadeMs = 500;
 
     }
 
     void Controller::advanceTo(uint32_t nowMs) {
-        playback.advance(nowMs - lastMs, tempo);
+        const uint32_t elapsedMs = nowMs - lastMs;
+        playback.advance(elapsedMs, tempo);
+        fadeRemainingMs = elapsedMs < fadeRemainingMs ? fadeRemainingMs - elapsedMs : 0;
         lastMs = nowMs;
     }
 
@@ -109,10 +112,17 @@ namespace strip {
                 return;
             case Command::ToggleBlackout:
                 off = !off;
+                if (off) {
+                    blackoutFrame = playback;
+                    fadeRemainingMs = blackoutFadeMs;
+                } else {
+                    fadeRemainingMs = 0;
+                }
                 return;
         }
         variation = 0;
         off = false;
+        fadeRemainingMs = 0;
         playback = Playback{};
         if (tempo > tempoLimit()) {
             tempo = tempoLimit();
@@ -136,25 +146,32 @@ namespace strip {
 
     void Controller::render(uint32_t nowMs, Pixel* pixels, size_t count) {
         advanceTo(nowMs);
-        if (off) {
+        if (off && fadeRemainingMs == 0) {
             renderFullStripLight(Brightness::Steady, {0, 0, 0}, playback.phase, pixels, count);
             return;
         }
+        const auto& time = off ? blackoutFrame : playback;
         const auto& animation = groups[groupIndex].animations[selectedAnimations[groupIndex]];
         const uint8_t selectedMode = animation.firstMode + variation;
         switch (animation.renderer) {
             case Renderer::FullStrip:
-                renderFullStripLight(static_cast<Brightness>(selectedMode), lightColor, playback.phase, pixels, count);
+                renderFullStripLight(static_cast<Brightness>(selectedMode), lightColor, time.phase, pixels, count);
                 break;
             case Renderer::MovingLine:
-                renderMovingLine(static_cast<LineMotion>(selectedMode), lineLength, lightColor, playback, pixels, count);
+                renderMovingLine(static_cast<LineMotion>(selectedMode), lineLength, lightColor, time, pixels, count);
                 break;
             case Renderer::BeatFlashes:
-                renderBeatFlashes(static_cast<FlashPattern>(selectedMode), lightColor, flashSeed, playback, pixels, count);
+                renderBeatFlashes(static_cast<FlashPattern>(selectedMode), lightColor, flashSeed, time, pixels, count);
                 break;
             case Renderer::FadingLines:
-                renderFadingLines(static_cast<FadeMotion>(selectedMode), lightColor, playback.phase, pixels, count);
+                renderFadingLines(static_cast<FadeMotion>(selectedMode), lightColor, time.phase, pixels, count);
                 break;
+        }
+        if (off) {
+            const uint8_t level = (uint32_t(fadeRemainingMs) * 255 + blackoutFadeMs / 2) / blackoutFadeMs;
+            for (size_t i = 0; i < count; ++i) {
+                pixels[i] = scaleColor(pixels[i], level);
+            }
         }
     }
 

@@ -210,17 +210,31 @@ namespace {
         assertColor(orange, frame[7]);
     }
 
-    // Blackout toggles without resetting the animation, variation or beat phase.
+    // Blackout holds the visible blink frame through rollover and playback continues underneath.
+    void testBlackoutFade() {
+        const uint32_t start = UINT32_MAX - 99;
+        Controller controller(start);
+        controller.apply({Command::SelectAnimation, 2}, start);
+        controller.apply(Command::ToggleBlackout, start);
+        assertFill(controller, start, orange);
+        assertFill(controller, start + 250, {48, 13, 0});
+        assertFill(controller, start + 375, {24, 7, 0});
+        assertFill(controller, start + 500, black);
+        assertFill(controller, start + 625, black);
+        controller.apply(Command::ToggleBlackout, start + 750);
+        assertFill(controller, start + 750, black);
+        assertFill(controller, start + 1000, orange);
+    }
+
+    // A second press cancels the fade and restores the current variation and beat phase.
     void testBlackoutAndWake() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
         controller.apply({Command::SelectAnimation, 3}, 0);
         controller.apply(Command::NextVariation, 0);
         controller.apply(Command::ToggleBlackout, 100);
-        assertFill(controller, 100, black);
         controller.apply(Command::NextVariation, 150);
         controller.apply({Command::SelectAnimation, 6}, 200);
-        assertFill(controller, 249, black);
         controller.apply(Command::ToggleBlackout, 250);
         controller.render(250, frame, frameSize);
         assertColor(orange, frame[12]);
@@ -418,6 +432,7 @@ int main() {
     RUN_TEST(testGroupNavigation);
     RUN_TEST(testGroupRecall);
     RUN_TEST(testAnimationNavigation);
+    RUN_TEST(testBlackoutFade);
     RUN_TEST(testBlackoutAndWake);
     RUN_TEST(testFadingSegments);
     RUN_TEST(testCenterFades);

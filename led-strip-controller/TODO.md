@@ -1,9 +1,11 @@
 ## IDEAS to explore
+- need more buttons to quickly switch without changing groups first
+- remember bpm setting per animation group?
 - setup an extended controller with IR remote + basic 8x8 led screen (to select group and a specific animation/variation by number)
 - "reset beat" button - reset current animation beat to now (especially useful for syncing slow animation to slow beat manually)
 - add another knob to control extra params (e.g. dynamic line position offset to experiment with random position changes)
 - add "interupt mode": when enabled, pressing some animation button will not turn it on but will override current animation while pressed (for manually inserting high intensity on top of background) 
-- come up with a way for smooth transitions between animations when it makes sense
+- come up with a way for smooth transitions between animations when it makes sense [have a switch to enable fade in/out mode?]
 - start thinking how to detect beat from music and match to it (slow and background)
 
 ## Explore and improve animations

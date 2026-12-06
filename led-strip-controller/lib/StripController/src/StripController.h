@@ -42,8 +42,10 @@ namespace strip {
         void advanceTo(uint32_t nowMs);
 
         Playback playback;
+        Playback blackoutFrame;
         uint32_t lastMs;
         uint16_t tempo = 120;
+        uint16_t fadeRemainingMs = 0;
         uint8_t groupIndex = static_cast<uint8_t>(Group::Uncategorized);
         uint8_t selectedAnimations[static_cast<uint8_t>(Group::Count)]{};
         uint8_t variation = 0;

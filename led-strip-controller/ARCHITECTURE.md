@@ -36,7 +36,7 @@ The default color is RGB (96, 26, 0). Blinking effects light up for the first ha
 | IR `1`–`9` | Select that animation number in the current group. Numbers outside the group's range have no effect. |
 | IR Left / Right | Select the previous / next animation in the current group, wrapping at both ends. |
 | IR `*` | Cycle through the current animation's variations. With one look or with the strip off, `*` has no effect. |
-| IR `0` | Toggle blackout. Press again to show the same animation and variation. Playback timing continues while the strip is dark. |
+| IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the same animation and variation immediately. Playback timing continues during the fade and blackout. |
 | A0 knob | Set BPM using the current animation's range. The controller reads the knob again when the range changes. |
 
 Startup selects `U:1`. Each group starts with animation 1 and remembers its last selected animation number until the Uno resets. Selecting a group recalls that animation. Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
