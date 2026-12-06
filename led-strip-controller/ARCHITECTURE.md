@@ -17,11 +17,12 @@ The Arduino Uno R3 drives a 60-pixel 5 V WS2812/NeoPixel-compatible RGB strip (G
 | `D10` | One contact of the **U** button | Digital input |
 | `D12` | LED strip `DIN` through a series resistor | Digital output |
 | `A0` | Tempo potentiometer wiper (center terminal) | Analog input |
-| `5V` | IR receiver `VCC` or `+` and one outer terminal of the potentiometer | Control power output |
-| `GND` | Common ground shared by the four remaining button contacts, the other outer potentiometer terminal, IR receiver ground, strip `GND`, and strip supply negative | Ground |
+| `A1` | B10K (10 kΩ linear) potentiometer wiper (center terminal) | Analog input reserved for future use |
+| `5V` | IR receiver `VCC` or `+` and one outer terminal of each potentiometer | Control power output |
+| `GND` | Common ground shared by the four remaining button contacts, the other outer terminal of each potentiometer, IR receiver ground, strip `GND`, and strip supply negative | Ground |
 | USB | USB cable to the computer or USB power source | Uno power and firmware upload |
 | `D0`–`D5`, `D11`, `D13` | — | Unused |
-| `A1`–`A5`, `SDA`, `SCL`, `AREF` | — | Unused |
+| `A2`–`A5`, `SDA`, `SCL`, `AREF` | — | Unused |
 | `3.3V`, `VIN`, `IOREF`, `RESET`, reserved (`NC`) | — | Unused |
 | DC barrel jack and both ICSP headers | — | Unused |
 
