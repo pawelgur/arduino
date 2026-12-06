@@ -27,6 +27,9 @@ namespace strip {
             case 0x19:  // 0
                 command = Command::ToggleBlackout;
                 return true;
+            case 0x0D:  // #
+                command = Command::Auxiliary;
+                return true;
         }
 
         constexpr uint8_t numberButtons[] = {0x45, 0x46, 0x47, 0x44, 0x40, 0x43, 0x07, 0x15, 0x09};

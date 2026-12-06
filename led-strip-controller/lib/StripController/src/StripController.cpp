@@ -1,5 +1,6 @@
 #include "StripController.h"
 #include "animations/BeatFlashes.h"
+#include "animations/DoubleFadedMovingLines.h"
 #include "animations/FadingLines.h"
 #include "animations/FullStripLight.h"
 #include "animations/MovingLine.h"
@@ -8,7 +9,7 @@ namespace strip {
 
     namespace {
 
-        enum class Renderer : uint8_t { MovingLine, FadingLines, BeatFlashes, FullStrip };
+        enum class Renderer : uint8_t { MovingLine, FadingLines, BeatFlashes, FullStrip, DoubleFadedMovingLines };
 
         struct Animation {
             Renderer renderer;
@@ -24,11 +25,12 @@ namespace strip {
 
         // Variations of an animation occupy consecutive modes in the renderer's enum.
         constexpr Animation background[] = {
-            {Renderer::MovingLine, mode(LineMotion::Forward), 1, maxPulseBpm},
+            {Renderer::DoubleFadedMovingLines, 0, 1, maxPulseBpm},
             {Renderer::MovingLine, mode(LineMotion::Oscillating), 1, maxPulseBpm},
             {Renderer::FadingLines, mode(FadeMotion::Forward), 2, 150},
             {Renderer::FadingLines, mode(FadeMotion::CenterOut), 1, maxPulseBpm},
-            {Renderer::FadingLines, mode(FadeMotion::CenterOscillation), 1, maxPulseBpm}
+            {Renderer::FadingLines, mode(FadeMotion::CenterOscillation), 1, maxPulseBpm},
+            {Renderer::MovingLine, mode(LineMotion::Forward), 1, maxPulseBpm}
         };
         constexpr Animation preDrop[] = {
             {Renderer::BeatFlashes, mode(FlashPattern::Alternating), 2, maxBlinkBpm},
@@ -119,6 +121,8 @@ namespace strip {
                     fadeRemainingMs = 0;
                 }
                 return;
+            case Command::Auxiliary:
+                return;
         }
         variation = 0;
         off = false;
@@ -165,6 +169,9 @@ namespace strip {
                 break;
             case Renderer::FadingLines:
                 renderFadingLines(static_cast<FadeMotion>(selectedMode), lightColor, time.phase, pixels, count);
+                break;
+            case Renderer::DoubleFadedMovingLines:
+                renderDoubleFadedMovingLines(lightColor, time, pixels, count);
                 break;
         }
         if (off) {

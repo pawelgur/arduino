@@ -1,5 +1,6 @@
-#include <animations/FullStripLight.h>
+#include <animations/DoubleFadedMovingLines.h>
 #include <animations/FadingLines.h>
+#include <animations/FullStripLight.h>
 #include <animations/MovingLine.h>
 #include <InputFilters.h>
 #include <StripController.h>
@@ -101,6 +102,7 @@ namespace {
     void testMovingLineControls() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 100);
+        controller.apply({Command::SelectAnimation, 6}, 100);
         controller.render(350, frame, frameSize);
         assertLine(frame, frameSize, 10, 20);
         controller.setTempo(60, 350);
@@ -116,6 +118,160 @@ namespace {
         assertFill(controller, 1850, black);
         controller.render(2600, frame, frameSize);
         assertLine(frame, frameSize, 5, 20);
+    }
+
+    // At a beat boundary the pattern shifts forward and starts a new tip at pixel zero.
+    void testDoubleFadedLineMovement() {
+        constexpr size_t count = 60;
+        constexpr Pixel white{255, 255, 255};
+        Pixel pixels[count];
+        Pixel previous[count];
+        const uint32_t boundaries[] = {500, 1000, 1500};
+        for (const uint32_t boundary : boundaries) {
+            strip::Playback time;
+            time.advance(boundary - 1, 120);
+            strip::renderDoubleFadedMovingLines(white, time, previous, count);
+            time.advance(1, 120);
+            strip::renderDoubleFadedMovingLines(white, time, pixels, count);
+            for (size_t i = 1; i < count; ++i) {
+                assertColor(previous[i - 1], pixels[i]);
+            }
+        }
+        assertColor(black, previous[0]);
+        assertColor({16, 16, 16}, pixels[0]);
+
+        strip::Playback time;
+        const uint32_t exitTimes[] = {14, 28, 42, 56, 70};
+        const uint8_t exitLevels[] = {255, 143, 63, 16, 0};
+        for (size_t i = 0; i < sizeof(exitLevels); ++i) {
+            time.advance(exitTimes[i] - time.elapsedMs, 120);
+            strip::renderDoubleFadedMovingLines(white, time, pixels, count);
+            const uint8_t level = exitLevels[i];
+            assertColor({level, level, level}, pixels[count - 1]);
+        }
+    }
+
+    // A new tip enters once per beat throughout the 10–200 BPM range.
+    void testDoubleFadedLineBeatEntry() {
+        constexpr size_t count = 60;
+        Pixel pixels[count];
+        const uint16_t tempos[] = {strip::minBpm, 120, strip::maxPulseBpm};
+        for (const uint16_t bpm : tempos) {
+            Controller controller;
+            controller.apply(Command::forGroup(Group::Background), 0);
+            controller.setTempo(bpm, 0);
+            const uint32_t beatMs = 60000UL / bpm;
+            for (uint32_t start = 0; start <= beatMs; start += beatMs) {
+                controller.render(start, pixels, count);
+                assertColor({6, 2, 0}, pixels[0]);
+                controller.render(start + beatMs / 2, pixels, count);
+                assertColor(black, pixels[0]);
+                controller.render(start + beatMs - 1, pixels, count);
+                assertColor(black, pixels[0]);
+            }
+        }
+    }
+
+    // The 60-pixel strip has 18-pixel lines, 18-pixel gaps and three faded pixels per tip.
+    void testDoubleFadedLineProfile() {
+        constexpr Pixel white{255, 255, 255};
+        constexpr size_t count = 60;
+        constexpr size_t width = 18;
+        constexpr size_t first = 19;
+        const uint8_t tip[] = {16, 63, 143};
+        Pixel pixels[count];
+        strip::renderDoubleFadedMovingLines(white, {}, pixels, count);
+        assertColor({16, 16, 16}, pixels[0]);
+        for (size_t i = 1; i < first; ++i) {
+            assertColor(black, pixels[i]);
+        }
+        for (size_t i = 0; i < (width + 1) / 2; ++i) {
+            const uint8_t level = i < 3 ? tip[i] : 255;
+            assertColor({level, level, level}, pixels[first + i]);
+            assertColor({level, level, level}, pixels[first + width - 1 - i]);
+        }
+        assertColor(black, pixels[first + width]);
+    }
+
+    // A 26-pixel strip rounds both 30% lengths to eight pixels.
+    void testDoubleFadedLineStripSizes() {
+        constexpr size_t count = 26;
+        Pixel pixels[count];
+        strip::renderDoubleFadedMovingLines(orange, {}, pixels, count);
+        assertColor({24, 6, 0}, pixels[0]);
+        for (size_t i = 1; i <= 8; ++i) {
+            assertColor(black, pixels[i]);
+        }
+        assertColor({24, 6, 0}, pixels[9]);
+        assertColor(orange, pixels[14]);
+        assertColor({24, 6, 0}, pixels[16]);
+        assertColor(black, pixels[17]);
+        strip::renderDoubleFadedMovingLines(orange, {}, pixels, 1);
+        assertColor(orange, pixels[0]);
+        strip::renderDoubleFadedMovingLines(orange, {}, nullptr, 0);
+    }
+
+    // B:1 preserves phase on a tempo edit and clamps the standard 10–200 BPM range.
+    void testDoubleFadedLineTempo() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
+        controller.setTempo(60, 100);
+        controller.render(149, frame, frameSize);
+        assertColor({24, 6, 0}, frame[2]);
+        assertColor(black, frame[3]);
+        controller.render(150, frame, frameSize);
+        assertColor({24, 6, 0}, frame[3]);
+        assertColor(black, frame[4]);
+
+        controller.setTempo(500, 150);
+        controller.render(175, frame, frameSize);
+        assertColor({24, 6, 0}, frame[4]);
+        assertColor(black, frame[5]);
+        controller.setTempo(0, 175);
+        controller.render(674, frame, frameSize);
+        assertColor({24, 6, 0}, frame[4]);
+        controller.render(675, frame, frameSize);
+        assertColor({24, 6, 0}, frame[5]);
+        assertColor(black, frame[6]);
+    }
+
+    // Remote digits select B:1 and B:6, and the mapped # key leaves B:1 moving.
+    void testBackgroundRemoteNavigation() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        Command command;
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x43, command));  // 6
+        controller.apply(command, 100);
+        controller.render(100, frame, frameSize);
+        assertLine(frame, frameSize, 0, 18);
+
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x45, command));  // 1
+        controller.apply(command, 200);
+        controller.render(200, frame, frameSize);
+        assertColor({24, 6, 0}, frame[0]);
+        assertColor(black, frame[1]);
+
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, command));  // #
+        TEST_ASSERT_EQUAL_UINT8(Command::Auxiliary, command.type);
+        controller.apply(command, 250);
+        controller.render(400, frame, frameSize);
+        assertColor({24, 6, 0}, frame[4]);
+        assertColor(black, frame[5]);
+    }
+
+    // Blackout fades a held B:1 frame while live playback continues underneath.
+    void testDoubleFadedLineBlackout() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        controller.apply(Command::ToggleBlackout, 100);
+        controller.render(350, frame, frameSize);
+        assertColor({12, 3, 0}, frame[2]);
+        assertColor(black, frame[3]);
+        controller.apply(Command::ToggleBlackout, 350);
+        controller.render(350, frame, frameSize);
+        assertColor({24, 6, 0}, frame[8]);
+        assertColor(black, frame[9]);
     }
 
     // The documented eight-pixel sweep continues moving through the dark half of the beat.
@@ -154,7 +310,8 @@ namespace {
         Controller controller;
         controller.apply(Command::NextGroup, 100);  // U → B
         controller.render(100, frame, frameSize);
-        assertLine(frame, frameSize, 0, 18);
+        assertColor({24, 6, 0}, frame[0]);
+        assertColor(black, frame[1]);
         controller.apply(Command::NextGroup, 200);  // B → P
         controller.render(200, frame, frameSize);
         assertColor(orange, frame[1]);
@@ -167,7 +324,8 @@ namespace {
         assertFill(controller, 400, orange);
         controller.apply(Command::NextGroup, 500);  // U → B
         controller.render(500, frame, frameSize);
-        assertLine(frame, frameSize, 0, 18);
+        assertColor({24, 6, 0}, frame[0]);
+        assertColor(black, frame[1]);
         controller.apply(Command::PreviousGroup, 600);  // B → U
         assertFill(controller, 600, orange);
     }
@@ -199,11 +357,12 @@ namespace {
         controller.apply(Command::forGroup(Group::Background), 10);
         controller.apply(Command::PreviousAnimation, 20);
         controller.render(20, frame, frameSize);
-        assertLine(frame, frameSize, 9, 11);
+        assertLine(frame, frameSize, 0, 18);
         TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
         controller.apply(Command::NextAnimation, 30);
         controller.render(30, frame, frameSize);
-        assertLine(frame, frameSize, 0, 18);
+        assertColor({24, 6, 0}, frame[0]);
+        assertColor(black, frame[1]);
         controller.apply({Command::SelectAnimation, 3}, 100);
         controller.apply({Command::SelectAnimation, 9}, 350);
         controller.render(350, frame, frameSize);
@@ -234,7 +393,7 @@ namespace {
         controller.apply(Command::NextVariation, 0);
         controller.apply(Command::ToggleBlackout, 100);
         controller.apply(Command::NextVariation, 150);
-        controller.apply({Command::SelectAnimation, 6}, 200);
+        controller.apply({Command::SelectAnimation, 7}, 200);
         controller.apply(Command::ToggleBlackout, 250);
         controller.render(250, frame, frameSize);
         assertColor(orange, frame[12]);
@@ -376,7 +535,7 @@ namespace {
         TEST_ASSERT_TRUE(button.pressed(true, 545));
     }
 
-    // The legacy NEC remote maps all 15 active keys and ignores OK, # and other addresses.
+    // The legacy NEC remote maps all 16 active keys and ignores OK and other addresses.
     void testRemoteButtonMapping() {
         const struct {
             uint8_t button;
@@ -384,7 +543,7 @@ namespace {
         } keys[] = {
             {0x18, Command::PreviousGroup}, {0x52, Command::NextGroup},
             {0x08, Command::PreviousAnimation}, {0x5A, Command::NextAnimation},
-            {0x16, Command::NextVariation}, {0x19, Command::ToggleBlackout},
+            {0x16, Command::NextVariation}, {0x19, Command::ToggleBlackout}, {0x0D, Command::Auxiliary},
             {0x45, {Command::SelectAnimation, 1}}, {0x46, {Command::SelectAnimation, 2}},
             {0x47, {Command::SelectAnimation, 3}}, {0x44, {Command::SelectAnimation, 4}},
             {0x40, {Command::SelectAnimation, 5}}, {0x43, {Command::SelectAnimation, 6}},
@@ -398,7 +557,6 @@ namespace {
             TEST_ASSERT_EQUAL_UINT8(key.expected.selection, command.selection);
         }
         TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x1C, command));
-        TEST_ASSERT_FALSE(strip::mapRemoteButton(0x00, 0x0D, command));
         TEST_ASSERT_FALSE(strip::mapRemoteButton(0x01, 0x08, command));
     }
 
@@ -438,6 +596,13 @@ int main() {
     RUN_TEST(testCenterFades);
     RUN_TEST(testFadingLineControls);
     RUN_TEST(testMovingLineControls);
+    RUN_TEST(testDoubleFadedLineMovement);
+    RUN_TEST(testDoubleFadedLineBeatEntry);
+    RUN_TEST(testDoubleFadedLineProfile);
+    RUN_TEST(testDoubleFadedLineStripSizes);
+    RUN_TEST(testDoubleFadedLineTempo);
+    RUN_TEST(testBackgroundRemoteNavigation);
+    RUN_TEST(testDoubleFadedLineBlackout);
     RUN_TEST(testBlinkingSweepFrames);
     RUN_TEST(testOscillatingLineBounds);
     RUN_TEST(testClockRolloverAndSkippedFrames);
