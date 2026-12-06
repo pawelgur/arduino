@@ -2,6 +2,45 @@
 
 **Arduino Uno R3.** The controller drives one 60-pixel RGB strip and takes input from four buttons, an IR remote, and a tempo knob. The selected animation and variation describe what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
 
+## Wiring
+
+The Arduino Uno R3 drives a 60-pixel 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and reads four normally open momentary pushbuttons, a tempo potentiometer, and a 5 V-compatible 1838-style IR receiver for the legacy 17-button NEC remote. A linear 10 kΩ potentiometer is suitable for the tempo knob. [Arduino potentiometer wiring](https://docs.arduino.cc/built-in-examples/basics/ReadAnalogVoltage)
+
+### Uno pins and connectors
+
+| Uno pin or connector | Connect to | Role |
+| --- | --- | --- |
+| `D6` | IR receiver `OUT` or `S` | Digital input |
+| `D7` | One contact of the **B** button | Digital input |
+| `D8` | One contact of the **P** button | Digital input |
+| `D9` | One contact of the **D** button | Digital input |
+| `D10` | One contact of the **U** button | Digital input |
+| `D12` | LED strip `DIN` through a series resistor | Digital output |
+| `A0` | Tempo potentiometer wiper (center terminal) | Analog input |
+| `5V` | IR receiver `VCC` or `+` and one outer terminal of the potentiometer | Control power output |
+| `GND` | Common ground shared by the four remaining button contacts, the other outer potentiometer terminal, IR receiver ground, strip `GND`, and strip supply negative | Ground |
+| USB | USB cable to the computer or USB power source | Uno power and firmware upload |
+| `D0`–`D5`, `D11`, `D13` | — | Unused |
+| `A1`–`A5`, `SDA`, `SCL`, `AREF` | — | Unused |
+| `3.3V`, `VIN`, `IOREF`, `RESET`, reserved (`NC`) | — | Unused |
+| DC barrel jack and both ICSP headers | — | Unused |
+
+The Uno's internal pull-ups hold the button inputs high until a press connects them to ground. Check the receiver module's pin labels or datasheet before plugging it in. Swap the knob's two outer leads if clockwise rotation lowers the tempo. [Firmware pin assignments](src/Board.h) · [Arduino Uno R3 pinout](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf) · [Input setup](src/main.cpp) · [Tempo mapping](lib/StripController/src/InputFilters.cpp)
+
+### Strip wiring
+
+```mermaid
+flowchart LR
+    USB[USB power] --> Uno[Arduino Uno R3]
+    Uno ---|D12 through a series resistor| Data[Strip DIN]
+    Uno ---|GND| Ground((Common GND))
+    Supply[Regulated 5 V strip supply] ---|Negative| Ground
+    Ground --- Return[Strip GND]
+    Supply ---|Positive| Power[Strip +5 V]
+```
+
+Use the end marked `DIN` or the end where the strip's arrows point away from the connector. That first LED is pixel 0. Run strip `+5V` to the external supply's positive terminal. Run strip `GND` to the supply's negative terminal and tie it to Uno `GND`. Keep the strip supply positive and Uno `5V` separate. Size the strip supply and leads for the strip's rated current. Using 60 mA per pixel as a conservative full-white estimate gives 3.6 A for 60 pixels. [NeoPixel power sizing](https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels)
+
 ## Animation library
 
 Each group has a letter code. Animation numbers start at 1 in each group, so `B:3` means animation 3 in Background. The first variation listed is the default. Animations can share a renderer when they use the same geometry or brightness calculation.
@@ -41,9 +80,7 @@ The default color is RGB (96, 26, 0). Blinking effects light up for the first ha
 
 Startup selects `U:1`. Each group starts with animation 1 and remembers its last selected animation number until the Uno resets. Selecting a group recalls that animation. Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
 
-Wire the four momentary buttons from D7–D10 to ground. The firmware enables the internal pull-ups. Connect the tempo knob wiper to A0 and the strip data input to D12. [Board pins](src/Board.h)
-
-Connect the 1838-style receiver module's signal to D6 and share ground with the Uno. The legacy 17-button remote uses NEC address `0x00`. Up/Down are `0x18`/`0x52`, Left/Right are `0x08`/`0x5A`, `*` is `0x16`, and `0` is `0x19`. Keys `1` through `9` are `0x45`, `0x46`, `0x47`, `0x44`, `0x40`, `0x43`, `0x07`, `0x15`, and `0x09`. `#` and OK are unused. Holding a button triggers one selection. [Button mapping](lib/StripController/src/InputFilters.cpp) · [IR adapter](src/IrInput.cpp) · [Arduino-IRremote 17-key mapping](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/examples/IRDispatcherDemo/DemoIRCommandMapping.h)
+The legacy 17-button remote uses NEC address `0x00`. Up/Down are `0x18`/`0x52`, Left/Right are `0x08`/`0x5A`, `*` is `0x16`, and `0` is `0x19`. Keys `1` through `9` are `0x45`, `0x46`, `0x47`, `0x44`, `0x40`, `0x43`, `0x07`, `0x15`, and `0x09`. `#` and OK are unused. Holding a button triggers one selection. [Button mapping](lib/StripController/src/InputFilters.cpp) · [IR adapter](src/IrInput.cpp) · [Arduino-IRremote 17-key mapping](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/examples/IRDispatcherDemo/DemoIRCommandMapping.h)
 
 FastLED disables interrupts for about 1.8 ms when sending the 60-pixel WS2812 frame. If the IR receiver is capturing a message at a frame deadline, the loop skips that LED update and keeps polling inputs. The next frame uses the current playback time. [Arduino-IRremote guidance](https://github.com/Arduino-IRremote/Arduino-IRremote/tree/v4.7.1#problems-with-neopixels-fastled-etc)
 
