@@ -16,7 +16,7 @@ namespace strip {
         elapsedMs += deltaMs;
         // Split large gaps into whole minutes before multiplying on 32-bit targets.
         wholeBeats += (deltaMs / unitsPerBeat) * bpm;
-        const uint32_t units = phase + (deltaMs % unitsPerBeat) * bpm;
+        const uint32_t units = advanceBeatUnits(phase, deltaMs, bpm);
         wholeBeats += units / unitsPerBeat;
         phase = units % unitsPerBeat;
     }

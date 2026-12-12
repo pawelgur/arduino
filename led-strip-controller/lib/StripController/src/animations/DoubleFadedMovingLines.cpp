@@ -16,9 +16,16 @@ namespace strip {
 
     }
 
-    // B:1 Double-faded moving lines.
-    void renderDoubleFadedMovingLines(Pixel color, const Playback& playback, Pixel* pixels, size_t count) {
+    // B:1 Double-faded moving lines (Steady, Blink).
+    void renderDoubleFadedMovingLines(Pixel color, const Playback& playback, Pixel* pixels, size_t count,
+                                    DoubleFadedLineMode mode, uint16_t flashPhase) {
         if (count == 0) {
+            return;
+        }
+        if (mode == DoubleFadedLineMode::Blink && flashPhase >= unitsPerBeat / 2) {
+            for (size_t i = 0; i < count; ++i) {
+                pixels[i] = {0, 0, 0};
+            }
             return;
         }
         const size_t roundedWidth = roundedPercentage(count, lineWidthPercent);

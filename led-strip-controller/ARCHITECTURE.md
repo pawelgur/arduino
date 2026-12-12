@@ -1,10 +1,10 @@
 # LED strip controller architecture
 
-**Arduino Uno R3.** The controller drives one RGB strip currently configured for 60 pixels and takes input from four buttons, an IR remote, and a tempo knob. The selected animation and variation describe what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
+**Arduino Uno R3.** The controller drives one RGB strip currently configured for 60 pixels and takes input from four buttons, an IR remote, a tempo knob, and a B:1 flash-rate knob. The selected animation and variation describe what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
 
 ## Wiring
 
-The Arduino Uno R3 drives a 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and reads four normally open momentary pushbuttons, a tempo potentiometer, and a 5 V-compatible 1838-style IR receiver for the legacy 17-button NEC remote. A linear 10 kΩ potentiometer is suitable for the tempo knob. [Arduino potentiometer wiring](https://docs.arduino.cc/built-in-examples/basics/ReadAnalogVoltage)
+The Arduino Uno R3 drives a 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and reads four normally open momentary pushbuttons, two potentiometers, and a 5 V-compatible 1838-style IR receiver for the legacy 17-button NEC remote. Linear 10 kΩ potentiometers are suitable for both knobs. [Arduino potentiometer wiring](https://docs.arduino.cc/built-in-examples/basics/ReadAnalogVoltage)
 
 ### Uno pins and connectors
 
@@ -17,7 +17,7 @@ The Arduino Uno R3 drives a 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and r
 | `D10` | One contact of the **Blackout** button | Digital input |
 | `D12` | LED strip `DIN` through a series resistor | Digital output |
 | `A0` | Tempo potentiometer wiper (center terminal) | Analog input |
-| `A1` | B10K (10 kΩ linear) potentiometer wiper (center terminal) | Reserved analog input |
+| `A1` | Flash-rate potentiometer wiper (center terminal) | Sets the `B:1` blink rate |
 | `5V` | IR receiver `VCC` or `+` and one outer terminal of each potentiometer | Control power output |
 | `GND` | Common ground shared by the four remaining button contacts, the other outer terminal of each potentiometer, IR receiver ground, strip `GND`, and strip supply negative | Ground |
 | USB | USB cable to the computer or USB power source | Uno power and firmware upload |
@@ -48,7 +48,7 @@ Each group has a letter code. Animation numbers start at 1 in each group, so `B:
 
 | Group | Code | Animation | Variations | Knob range | Behavior |
 | --- | --- | --- | --- | --- | --- |
-| Background | `B:1` | Double-faded moving lines | — | 10–200 BPM | A new line starts entering on each beat. Each line and gap span 30% of the strip. |
+| Background | `B:1` | Double-faded moving lines | Steady, blink | A0 10–200 BPM, A1 120–1,000 flashes/min | A new line starts entering on each motion beat. The blink variation has its own flash rate. |
 | Background | `B:2` | Oscillating line | — | 10–200 BPM | The whole 18-pixel line stays visible for an eased round trip each beat. |
 | Background | `B:3` | Fading lines | Forward, reverse | 10–150 BPM | Six-pixel cubic gradients with eight-pixel gaps advance one repeat per beat. |
 | Background | `B:4` | Center fades (center-out) | — | 10–200 BPM | Two mirrored heads with cubic tails a quarter of the strip long travel from the center to the edges once per beat. |
@@ -63,9 +63,9 @@ Each group has a letter code. Animation numbers start at 1 in each group, so `B:
 | Uncategorized | `U:2` | Full strip blink | — | 10–1,000 BPM | The whole strip is lit for the first half of each beat. |
 | Uncategorized | `U:3` | Full strip pulse | — | 10–200 BPM | The whole strip follows the legacy eased sine pulse, with a long dark interval and a peak at mid-beat. |
 
-The default color is RGB (96, 26, 0). Blinking effects light up for the first half of each beat. Selecting a random flash animation restarts its deterministic sequence. [Animation catalog](lib/StripController/src/StripController.cpp) · [Double-faded moving lines](lib/StripController/src/animations/DoubleFadedMovingLines.cpp) · [Moving line](lib/StripController/src/animations/MovingLine.cpp) · [Fading lines](lib/StripController/src/animations/FadingLines.cpp) · [Beat flashes](lib/StripController/src/animations/BeatFlashes.cpp) · [Full strip](lib/StripController/src/animations/FullStripLight.cpp)
+The default color is RGB (96, 26, 0). Blinking effects light up for the first half of each flash cycle. Selecting a random flash animation restarts its deterministic sequence. [Animation catalog](lib/StripController/src/StripController.cpp) · [Double-faded moving lines](lib/StripController/src/animations/DoubleFadedMovingLines.cpp) · [Moving line](lib/StripController/src/animations/MovingLine.cpp) · [Fading lines](lib/StripController/src/animations/FadingLines.cpp) · [Beat flashes](lib/StripController/src/animations/BeatFlashes.cpp) · [Full strip](lib/StripController/src/animations/FullStripLight.cpp)
 
-In `B:1`, line width and gap are rounded to the nearest pixel. The current 60-pixel strip uses 18 pixels for each. Each quadratic fade takes one sixth of the line width, leaving about two thirds at full brightness. The pattern advances by one line and gap every beat. At 200 BPM on the 60-pixel strip, a new line enters every 300 ms and moves three pixels per scheduled 25 ms frame.
+In `B:1`, lines span 28% of the strip and gaps span 33%, rounded to the nearest pixel. The current 60-pixel strip uses 17-pixel lines and 20-pixel gaps. Each quadratic fade takes one sixth of the line width, leaving about two thirds at full brightness. The pattern advances by one line and gap per A0 beat. A1 sets the blink rate independently. At 1,000 flashes per minute, each flash spends 30 ms on and 30 ms off. The blink variation doubles the visible lines' peak RGB values to (192, 52, 0), preserving their orange hue and fades. The lines continue moving through the dark intervals.
 
 ## Control setup and mapping
 
@@ -82,14 +82,15 @@ In `B:1`, line width and gap are rounded to the nearest pixel. The current 60-pi
 | IR `#` | Reserved auxiliary command. |
 | IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the current animation immediately. |
 | A0 knob | Turn to set the current group's BPM using the active animation's range. |
+| A1 knob | Turn to set the `B:1` blink variation's independent flash rate. |
 
 D10 and IR `0` toggle the same blackout state. Playback timing continues during blackout, and waking restores the current animation and variation. Use IR Up or Down to select Uncategorized.
 
-Startup selects `U:1`. Each group starts with animation 1 and 120 BPM. The first knob reading sets Uncategorized's BPM. Each group remembers its last selected animation and BPM until the Uno resets. Switching groups recalls both settings. An animation with a lower BPM limit plays at that limit when the saved BPM is higher. Turning the knob saves a new BPM for the active group.
+Startup selects `U:1`. Each group starts with animation 1 and 120 BPM. The first A0 reading sets Uncategorized's BPM. Each group remembers its last selected animation and BPM until the Uno resets. Switching groups recalls both settings. An animation with a lower BPM limit plays at that limit when the saved BPM is higher. Turning A0 saves a new BPM for the active group. The flash rate defaults to 600 flashes per minute until the first A1 reading. Changing either rate preserves its current phase.
 
 Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
 
-Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines or **6** for the original moving line. IR Left wraps from `B:1` to `B:6`, and IR Right wraps from `B:6` to `B:1`.
+Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines or **6** for the original moving line. Press `*` in `B:1` to toggle blinking. IR Left wraps from `B:1` to `B:6`, and IR Right wraps from `B:6` to `B:1`.
 
 The legacy 17-button remote uses NEC address `0x00`. Up/Down are `0x18`/`0x52`, Left/Right are `0x08`/`0x5A`, `*` is `0x16`, `#` is `0x0D`, and `0` is `0x19`. Keys `1` through `9` are `0x45`, `0x46`, `0x47`, `0x44`, `0x40`, `0x43`, `0x07`, `0x15`, and `0x09`. OK is unused. Holding a button triggers one action. [Button mapping](lib/StripController/src/InputFilters.cpp) · [IR adapter](src/IrInput.cpp) · [Arduino-IRremote 17-key mapping](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/examples/IRDispatcherDemo/DemoIRCommandMapping.h)
 
@@ -99,7 +100,7 @@ FastLED disables interrupts for about 1.8 ms when sending the 60-pixel WS2812 fr
 
 ```mermaid
 flowchart LR
-    Inputs[Buttons, IR remote and tempo knob] -->|semantic commands and parameters| Control[Control state]
+    Inputs[Buttons, IR remote and knobs] -->|semantic commands and parameters| Control[Control state]
     Clock[Clock] --> Timing[Playback timing]
     Control -->|tempo and animation changes| Timing
     Control -->|animation and resolved parameters| Render[Renderer]
@@ -110,7 +111,7 @@ flowchart LR
 
 | Part | Owns | Contract |
 | --- | --- | --- |
-| Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit group, animation, variation, auxiliary and blackout commands and map the knob to tempo. A held button produces one action. |
+| Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit group, animation, variation, auxiliary and blackout commands and map each knob to its rate. A held button produces one action. |
 | Control | The animation catalog, current group, last animation and BPM per group, and validated live parameters | Resolve commands into one consistent set of values for a frame. Keep playback tempo within the active animation’s supported range. Choose a valid default at startup. |
 | Playback timing | Previous timestamp, time within the animation, whole beats and fractional beat phase | Accept an explicit millisecond timestamp. Give all effects in a frame the same time sample. |
 | Renderer | Pattern geometry, color and intensity calculations | Fill a caller-owned view of consecutive RGB pixels. Its length defines the drawable strip. Index zero is the logical start. Each channel is an unsigned byte. |

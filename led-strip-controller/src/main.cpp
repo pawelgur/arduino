@@ -17,7 +17,8 @@ namespace {
         {board::postDropPin, strip::Command::forGroup(strip::Group::PostDrop), {}},
         {board::blackoutPin, strip::Command::ToggleBlackoutInstantly, {}}
     };
-    strip::TempoKnob knob;
+    strip::TempoKnob tempoKnob;
+    strip::TempoKnob flashRateKnob{strip::minFlashRate};
     strip::Controller controller;
     strip::Pixel frame[board::pixelCount];
 
@@ -35,8 +36,12 @@ namespace {
             controller.apply(remoteCommand, nowMs);
         }
         uint16_t bpm;
-        if (knob.read(analogRead(board::tempoPin), controller.tempoLimit(), bpm)) {
+        if (tempoKnob.read(analogRead(board::tempoPin), controller.tempoLimit(), bpm)) {
             controller.setTempo(bpm, nowMs);
+        }
+        uint16_t flashRate;
+        if (flashRateKnob.read(analogRead(board::flashRatePin), strip::maxBlinkBpm, flashRate)) {
+            controller.setFlashRate(flashRate, nowMs);
         }
     }
 

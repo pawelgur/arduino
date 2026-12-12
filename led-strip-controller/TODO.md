@@ -1,7 +1,9 @@
 ## IDEAS to explore
-- control idea: main buttons to quickly switch between groups, extra button set to switch current animation within a group (without changing what's playing currently, so can select what to switch next to, ideally later set bpm also for next)
-    e.g. playing one main, switching to high intensity, then want to switch to different main right away
-    e.g. playing one main, want to switch to high intensity with low bpm to increase it during playtime [without backgroun bpm control would switch to last bpm setting for high intensity]
+- control ideas: 
+    - main buttons to quickly switch between groups, extra button set to switch current animation within a group (without changing what's playing currently, so can select what to switch next to, ideally later set bpm also for next)
+        e.g. playing one main, switching to high intensity, then want to switch to different main right away
+        e.g. playing one main, want to switch to high intensity with low bpm to increase it during playtime [without backgroun bpm control would switch to last bpm setting for high intensity]
+    - crossfade switch - enable when need a nice fade-in fade-out when switching animation (different from immediate switch for high-intensite)
 
 
 - need more buttons to quickly switch without changing groups first
@@ -40,3 +42,8 @@
 ## Future poc/learning
 - after having final setup, record both manual live light control data next to sound, after creating enough, try to teach some basic AI model to control this [play like me]
 - some sort of control by hand motion
+
+
+## Combinations that look good:
+A)
+- moving lines [+blinking on top] -> low bpm random flashing segments [increase bpm till drop] -> turn off -> random flashing segments high bpm

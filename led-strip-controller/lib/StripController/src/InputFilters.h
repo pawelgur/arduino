@@ -19,10 +19,13 @@ namespace strip {
 
     class TempoKnob {
     public:
+        constexpr explicit TempoKnob(uint16_t minimum = minBpm) : minimum(minimum) {}
+
         // Accept the initial sample, then require knob movement even if the limit changes.
         bool read(uint16_t sample, uint16_t limit, uint16_t& bpm);
 
     private:
+        uint16_t minimum;
         int16_t accepted = -1;
     };
 

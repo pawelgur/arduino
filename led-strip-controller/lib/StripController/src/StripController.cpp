@@ -25,7 +25,7 @@ namespace strip {
 
         // Variations of an animation occupy consecutive modes in the renderer's enum.
         constexpr Animation background[] = {
-            {Renderer::DoubleFadedMovingLines, 0, 1, maxPulseBpm},
+            {Renderer::DoubleFadedMovingLines, mode(DoubleFadedLineMode::Steady), 2, maxPulseBpm},
             {Renderer::MovingLine, mode(LineMotion::Oscillating), 1, maxPulseBpm},
             {Renderer::FadingLines, mode(FadeMotion::Forward), 2, 150},
             {Renderer::FadingLines, mode(FadeMotion::CenterOut), 1, maxPulseBpm},
@@ -67,13 +67,18 @@ namespace strip {
         constexpr uint32_t flashSeed = 0x76ac218bU;
         constexpr size_t lineLength = 18;
         constexpr Pixel lightColor{96, 26, 0};
+        constexpr Pixel lineBlinkColor{2 * lightColor.red, 2 * lightColor.green, 2 * lightColor.blue};
         constexpr uint16_t blackoutFadeMs = 500;
 
     }
 
     void Controller::advanceTo(uint32_t nowMs) {
         const uint32_t elapsedMs = nowMs - lastMs;
+        if (elapsedMs == 0) {
+            return;
+        }
         playback.advance(elapsedMs, clampTempo(selections[groupIndex].bpm));
+        flashPhase = advanceBeatUnits(flashPhase, elapsedMs, flashRate) % unitsPerBeat;
         fadeRemainingMs = elapsedMs < fadeRemainingMs ? fadeRemainingMs - elapsedMs : 0;
         lastMs = nowMs;
     }
@@ -117,6 +122,7 @@ namespace strip {
                 off = !off;
                 if (off && command.type == Command::ToggleBlackout) {
                     blackoutFrame = playback;
+                    blackoutFlashPhase = flashPhase;
                     fadeRemainingMs = blackoutFadeMs;
                 } else {
                     fadeRemainingMs = 0;
@@ -129,6 +135,7 @@ namespace strip {
         off = false;
         fadeRemainingMs = 0;
         playback = Playback{};
+        flashPhase = 0;
     }
 
     uint16_t Controller::tempoLimit() const {
@@ -146,6 +153,14 @@ namespace strip {
     void Controller::setTempo(uint16_t bpm, uint32_t nowMs) {
         advanceTo(nowMs);
         selections[groupIndex].bpm = clampTempo(bpm);
+    }
+
+    void Controller::setFlashRate(uint16_t flashesPerMinute, uint32_t nowMs) {
+        advanceTo(nowMs);
+        if (flashesPerMinute < minFlashRate) {
+            flashesPerMinute = minFlashRate;
+        }
+        flashRate = flashesPerMinute > maxBlinkBpm ? maxBlinkBpm : flashesPerMinute;
     }
 
     void Controller::render(uint32_t nowMs, Pixel* pixels, size_t count) {
@@ -170,9 +185,13 @@ namespace strip {
             case Renderer::FadingLines:
                 renderFadingLines(static_cast<FadeMotion>(selectedMode), lightColor, time.phase, pixels, count);
                 break;
-            case Renderer::DoubleFadedMovingLines:
-                renderDoubleFadedMovingLines(lightColor, time, pixels, count);
+            case Renderer::DoubleFadedMovingLines: {
+                const auto lineMode = static_cast<DoubleFadedLineMode>(selectedMode);
+                const Pixel color = lineMode == DoubleFadedLineMode::Blink ? lineBlinkColor : lightColor;
+                const uint16_t visibilityPhase = off ? blackoutFlashPhase : flashPhase;
+                renderDoubleFadedMovingLines(color, time, pixels, count, lineMode, visibilityPhase);
                 break;
+            }
         }
         if (off) {
             const uint8_t level = (uint32_t(fadeRemainingMs) * 255 + blackoutFadeMs / 2) / blackoutFadeMs;

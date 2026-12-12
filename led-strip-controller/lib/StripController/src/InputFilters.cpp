@@ -65,7 +65,7 @@ namespace strip {
             return false;
         }
         accepted = raw;
-        bpm = minBpm + (uint32_t(raw) * (limit - minBpm) + maxSample / 2) / maxSample;
+        bpm = minimum + (uint32_t(raw) * (limit - minimum) + maxSample / 2) / maxSample;
         return true;
     }
 
