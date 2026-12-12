@@ -22,13 +22,13 @@ namespace strip {
                 command = Command::NextAnimation;
                 return true;
             case 0x16:  // *
-                command = Command::NextVariation;
+                command = {Command::ToggleVariation, 1};
+                return true;
+            case 0x0D:  // #
+                command = {Command::ToggleVariation, 2};
                 return true;
             case 0x19:  // 0
                 command = Command::ToggleBlackout;
-                return true;
-            case 0x0D:  // #
-                command = Command::Auxiliary;
                 return true;
         }
 

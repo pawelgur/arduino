@@ -36,11 +36,11 @@ namespace {
     void testFullStripSelection() {
         Controller controller;
         assertFill(controller, 0, orange);
-        controller.apply(Command::NextVariation, 200);
+        controller.apply({Command::ToggleVariation, 1}, 200);
         assertFill(controller, 300, orange);
         controller.apply({Command::SelectAnimation, 2}, 300);
         assertFill(controller, 549, orange);
-        controller.apply(Command::NextVariation, 550);
+        controller.apply({Command::ToggleVariation, 1}, 550);
         assertFill(controller, 550, black);
         assertFill(controller, 800, orange);
         controller.apply(Command::PreviousAnimation, 1000);
@@ -250,7 +250,7 @@ namespace {
         assertColor(black, frame[7]);
     }
 
-    // Remote digits select B:1 and B:6, and the mapped # key leaves B:1 moving.
+    // Remote digits select B:1 and B:6, and # has no effect on the default B:1 look.
     void testBackgroundRemoteNavigation() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
@@ -267,7 +267,6 @@ namespace {
         assertColor(black, frame[1]);
 
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, command));  // #
-        TEST_ASSERT_EQUAL_UINT8(Command::Auxiliary, command.type);
         controller.apply(command, 250);
         controller.render(400, frame, frameSize);
         assertColor({24, 6, 0}, frame[5]);
@@ -316,8 +315,12 @@ namespace {
         };
 
         Command star;
+        Command hash;
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x16, star));
-        blinking.apply(star, 60);
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, hash));
+        blinking.apply(star, 35);
+        blinking.apply(hash, 45);
+        assertFill(blinking, 45, black);
         for (uint32_t start = 60; start <= 300; start += 60) {
             assertFrame(start, flashOrange);
             assertFrame(start + 29, flashOrange);
@@ -333,7 +336,7 @@ namespace {
         constexpr Pixel flashOrange{192, 52, 0};
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
-        controller.apply(Command::NextVariation, 0);
+        controller.apply({Command::ToggleVariation, 1}, 0);
         controller.setFlashRate(1500, 0);
         controller.setFlashRate(500, 15);
         controller.setTempo(200, 20);
@@ -524,9 +527,9 @@ namespace {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
         controller.apply({Command::SelectAnimation, 3}, 0);
-        controller.apply(Command::NextVariation, 0);
+        controller.apply({Command::ToggleVariation, 1}, 0);
         controller.apply(Command::ToggleBlackout, 100);
-        controller.apply(Command::NextVariation, 150);
+        controller.apply({Command::ToggleVariation, 1}, 150);
         controller.apply({Command::SelectAnimation, 7}, 200);
         controller.apply(Command::ToggleBlackout, 250);
         controller.render(250, frame, frameSize);
@@ -593,13 +596,13 @@ namespace {
         controller.render(500, frame, frameSize);
         TEST_ASSERT_EQUAL_UINT16(150, controller.tempoLimit());
         assertColor(orange, frame[7]);
-        controller.apply(Command::NextVariation, 500);
+        controller.apply({Command::ToggleVariation, 1}, 500);
         controller.render(500, frame, frameSize);
         assertColor(orange, frame[12]);
-        controller.apply(Command::NextVariation, 500);
+        controller.apply({Command::ToggleVariation, 1}, 500);
         controller.render(500, frame, frameSize);
         assertColor(orange, frame[7]);
-        controller.apply(Command::NextVariation, 500);
+        controller.apply({Command::ToggleVariation, 1}, 500);
         controller.apply(Command::NextGroup, 500);
         controller.apply(Command::PreviousGroup, 500);
         controller.render(1000, frame, frameSize);
@@ -611,12 +614,12 @@ namespace {
         TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
         controller.render(1500, frame, frameSize);
         assertColor(orange, frame[4]);
-        controller.apply(Command::NextVariation, 1500);
+        controller.apply({Command::ToggleVariation, 1}, 1500);
         controller.render(1500, frame, frameSize);
         assertColor(orange, frame[4]);
 
         controller.apply({Command::SelectAnimation, 5}, 1500);
-        controller.apply(Command::NextVariation, 2000);
+        controller.apply({Command::ToggleVariation, 1}, 2000);
         controller.render(2000, frame, frameSize);
         assertColor(orange, frame[0]);
         assertColor(orange, frame[frameSize - 1]);
@@ -677,7 +680,8 @@ namespace {
         } keys[] = {
             {0x18, Command::PreviousGroup}, {0x52, Command::NextGroup},
             {0x08, Command::PreviousAnimation}, {0x5A, Command::NextAnimation},
-            {0x16, Command::NextVariation}, {0x19, Command::ToggleBlackout}, {0x0D, Command::Auxiliary},
+            {0x16, {Command::ToggleVariation, 1}}, {0x0D, {Command::ToggleVariation, 2}},
+            {0x19, Command::ToggleBlackout},
             {0x45, {Command::SelectAnimation, 1}}, {0x46, {Command::SelectAnimation, 2}},
             {0x47, {Command::SelectAnimation, 3}}, {0x44, {Command::SelectAnimation, 4}},
             {0x40, {Command::SelectAnimation, 5}}, {0x43, {Command::SelectAnimation, 6}},

@@ -112,11 +112,14 @@ namespace strip {
                 }
                 animationIndex = command.selection - 1;
                 break;
-            case Command::NextVariation:
-                if (!off) {
-                    variation = (variation + 1) % group.animations[animationIndex].variationCount;
+            case Command::ToggleVariation: {
+                const uint8_t requested = command.selection;
+                const auto& animation = group.animations[animationIndex];
+                if (!off && requested != 0 && requested < animation.variationCount) {
+                    variation = variation == requested ? 0 : requested;
                 }
                 return;
+            }
             case Command::ToggleBlackout:
             case Command::ToggleBlackoutInstantly:
                 off = !off;
@@ -127,8 +130,6 @@ namespace strip {
                 } else {
                     fadeRemainingMs = 0;
                 }
-                return;
-            case Command::Auxiliary:
                 return;
         }
         variation = 0;

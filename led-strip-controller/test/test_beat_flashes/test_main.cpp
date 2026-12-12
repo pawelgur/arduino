@@ -82,23 +82,23 @@ namespace {
             TEST_ASSERT_EQUAL_UINT32(expected, i);
         };
         assertFirstLit(60, 1);
-        controller.apply(Command::NextVariation, 60);
+        controller.apply({Command::ToggleVariation, 1}, 60);
         assertFirstLit(60, 0);
-        controller.apply(Command::NextVariation, 60);
+        controller.apply({Command::ToggleVariation, 1}, 60);
         assertFirstLit(60, 1);
 
         controller.apply(Command::forGroup(Group::PreDrop), 60);
         controller.setTempo(1000, 60);
         assertFirstLit(120, 3);
-        controller.apply(Command::NextVariation, 120);
+        controller.apply({Command::ToggleVariation, 1}, 120);
         assertFirstLit(120, 6);
-        controller.apply(Command::NextVariation, 120);
+        controller.apply({Command::ToggleVariation, 1}, 120);
         assertFirstLit(120, 3);
 
         controller.apply({Command::SelectAnimation, 2}, 120);
         Pixel scattered[24];
         controller.render(120, scattered, 24);
-        controller.apply(Command::NextVariation, 120);
+        controller.apply({Command::ToggleVariation, 1}, 120);
         controller.render(120, pixels, 24);
         TEST_ASSERT_EQUAL_MEMORY(scattered, pixels, sizeof(pixels));
         controller.apply(Command::NextAnimation, 120);

@@ -44,7 +44,7 @@ Use the end marked `DIN` or the end where the strip's arrows point away from the
 
 ## Animation library
 
-Each group has a letter code. Animation numbers start at 1 in each group, so `B:3` means animation 3 in Background. The first variation listed is the default. Animations can share a renderer when they use the same geometry or brightness calculation.
+Each group has a letter code. Animation numbers start at 1 in each group, so `B:3` means animation 3 in Background. The first variation listed is the default. The following entries are modifications in remote-button order. Animations can share a renderer when they use the same geometry or brightness calculation.
 
 | Group | Code | Animation | Variations | Knob range | Behavior |
 | --- | --- | --- | --- | --- | --- |
@@ -78,8 +78,8 @@ In `B:1`, lines span 28% of the strip and gaps span 33%, rounded to the nearest 
 | IR Up / Down | Select the previous / next group in `B → P → D → U` order, wrapping at both ends. |
 | IR `1`–`9` | Select that animation number in the current group. Numbers outside the group's range have no effect. |
 | IR Left / Right | Select the previous / next animation in the current group, wrapping at both ends. |
-| IR `*` | Cycle through the current animation's variations. With one look or with the strip off, `*` has no effect. |
-| IR `#` | Reserved auxiliary command. |
+| IR `*` | Toggle the current animation's first modification, if available. |
+| IR `#` | Toggle the current animation's second modification, if available. |
 | IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the current animation immediately. |
 | A0 knob | Turn to set the current group's BPM using the active animation's range. |
 | A1 knob | Turn to set the `B:1` blink variation's independent flash rate. |
@@ -88,7 +88,7 @@ D10 and IR `0` toggle the same blackout state. Playback timing continues during 
 
 Startup selects `U:1`. Each group starts with animation 1 and 120 BPM. The first A0 reading sets Uncategorized's BPM. Each group remembers its last selected animation and BPM until the Uno resets. Switching groups recalls both settings. An animation with a lower BPM limit plays at that limit when the saved BPM is higher. Turning A0 saves a new BPM for the active group. The flash rate defaults to 600 flashes per minute until the first A1 reading. Changing either rate preserves its current phase.
 
-Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
+Selecting a group or animation turns the strip on and restarts playback in its default look. Pressing the key for an active modification restores the default look. Switching looks preserves the current beat phase and elapsed motion time. Both modification keys have no effect during blackout.
 
 Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines or **6** for the original moving line. Press `*` in `B:1` to toggle blinking. IR Left wraps from `B:1` to `B:6`, and IR Right wraps from `B:6` to `B:1`.
 
@@ -111,7 +111,7 @@ flowchart LR
 
 | Part | Owns | Contract |
 | --- | --- | --- |
-| Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit group, animation, variation, auxiliary and blackout commands and map each knob to its rate. A held button produces one action. |
+| Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit group, animation, variation and blackout commands and map each knob to its rate. A held button produces one action. |
 | Control | The animation catalog, current group, last animation and BPM per group, and validated live parameters | Resolve commands into one consistent set of values for a frame. Keep playback tempo within the active animation’s supported range. Choose a valid default at startup. |
 | Playback timing | Previous timestamp, time within the animation, whole beats and fractional beat phase | Accept an explicit millisecond timestamp. Give all effects in a frame the same time sample. |
 | Renderer | Pattern geometry, color and intensity calculations | Fill a caller-owned view of consecutive RGB pixels. Its length defines the drawable strip. Index zero is the logical start. Each channel is an unsigned byte. |
@@ -171,7 +171,7 @@ The smallest useful preview is a host executable that opens a window with 60 col
 | --- | --- |
 | Host build and window | Put an optional desktop target under `preview/` in this project. Compile the same C++ library sources used by the firmware and native tests. Link SDL3 in the desktop target for window events and colored rectangles. Building the viewer needs a host C++ compiler, SDL3 development files and a graphical session, such as WSLg. Routine verification stays headless. |
 | Clock and display | In play mode, sample a monotonic host clock and request a frame at the firmware's target interval. Draw each cell using its three returned RGB bytes. Show group, animation, variation, BPM and simulated milliseconds in the window title. Pausing freezes simulated time. Single-step advances exactly one frame interval even if the window repaints several times. |
-| Controls | Map arrows and number keys as on the remote. Use V for the next variation and +/− to adjust BPM. Pass the same semantic commands to the controller that the hardware adapters produce. Space toggles pause and a step key advances the paused clock. |
+| Controls | Map arrows, number keys, `*` and `#` as on the remote. Use +/− to adjust BPM. Pass the same semantic commands to the controller that the hardware adapters produce. Space toggles pause and a step key advances the paused clock. |
 | Acceptance check | Select the moving line at 40 BPM and pause at phase zero on a 60-pixel strip. The first 18 cells should be lit. Step once by 25 ms and the interval should shift right by one cell. For the blinking sweep, feed the eight-pixel example above through the viewer's frame path and compare the pre-display bytes with the native expectations. The window makes direction, rhythm and transitions easy to judge by eye. |
 
 The first milestone is the moving-line window with play, pause and step. Wiring the animation controls becomes a small second milestone using the shared controller. A draggable timeline is a later feature. To scrub a session containing BPM or variation changes, record timestamped control commands and replay them from the starting state and seed up to the selected time. For a fixed animation at a constant tempo, the viewer can derive the frame directly from the requested time.

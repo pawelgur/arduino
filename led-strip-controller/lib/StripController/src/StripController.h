@@ -16,8 +16,8 @@ namespace strip {
     struct Command {
         enum Type : uint8_t {
             PreviousGroup, NextGroup, SelectGroup,
-            PreviousAnimation, NextAnimation, SelectAnimation, NextVariation,
-            ToggleBlackout, Auxiliary, ToggleBlackoutInstantly
+            PreviousAnimation, NextAnimation, SelectAnimation, ToggleVariation,
+            ToggleBlackout, ToggleBlackoutInstantly
         };
 
         Command() = default;
