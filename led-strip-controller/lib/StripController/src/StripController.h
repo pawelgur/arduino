@@ -9,7 +9,7 @@ namespace strip {
     constexpr uint16_t minBpm = 10;
     constexpr uint16_t maxPulseBpm = 200;
     constexpr uint16_t maxBlinkBpm = 1000;
-    constexpr uint16_t minFlashRate = 120;
+    constexpr uint16_t minFlashRate = 60;
 
     enum class Group : uint8_t { Background, PreDrop, PostDrop, Uncategorized, Count };
 
@@ -59,6 +59,8 @@ namespace strip {
         uint16_t flashRate = defaultFlashRate;
         uint16_t flashPhase = 0;
         uint16_t blackoutFlashPhase = 0;
+        uint8_t stutterRemainingMs = 0;
+        uint8_t blackoutStutterRemainingMs = 0;
         uint8_t groupIndex = static_cast<uint8_t>(Group::Uncategorized);
         GroupSelection selections[static_cast<uint8_t>(Group::Count)]{};
         uint8_t variation = 0;

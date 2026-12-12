@@ -250,12 +250,14 @@ namespace {
         assertColor(black, frame[7]);
     }
 
-    // Remote digits select B:1 and B:6, and # has no effect on the default B:1 look.
+    // Remote digits select B:1 and B:6, and # leaves B:6 alone.
     void testBackgroundRemoteNavigation() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
         Command command;
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x43, command));  // 6
+        controller.apply(command, 100);
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, command));  // #
         controller.apply(command, 100);
         controller.render(100, frame, frameSize);
         assertLine(frame, frameSize, 0, 18);
@@ -266,8 +268,6 @@ namespace {
         assertColor({24, 6, 0}, frame[0]);
         assertColor(black, frame[1]);
 
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, command));  // #
-        controller.apply(command, 250);
         controller.render(400, frame, frameSize);
         assertColor({24, 6, 0}, frame[5]);
         assertColor(black, frame[6]);
@@ -287,7 +287,7 @@ namespace {
         assertColor(black, frame[10]);
     }
 
-    // A1 maps to 120–1,000 flashes per minute while motion follows A0.
+    // A1 maps to 60–1,000 flashes per minute while motion follows A0.
     void testDoubleFadedLineBlink() {
         constexpr uint16_t bpm = 120;
         constexpr Pixel flashOrange{192, 52, 0};
@@ -297,9 +297,9 @@ namespace {
         strip::TempoKnob flashRateKnob{strip::minFlashRate};
         uint16_t flashRate;
         TEST_ASSERT_TRUE(flashRateKnob.read(0, strip::maxBlinkBpm, flashRate));
-        TEST_ASSERT_EQUAL_UINT16(120, flashRate);
+        TEST_ASSERT_EQUAL_UINT16(60, flashRate);
         TEST_ASSERT_TRUE(flashRateKnob.read(512, strip::maxBlinkBpm, flashRate));
-        TEST_ASSERT_EQUAL_UINT16(560, flashRate);
+        TEST_ASSERT_EQUAL_UINT16(530, flashRate);
         TEST_ASSERT_TRUE(flashRateKnob.read(1023, strip::maxBlinkBpm, flashRate));
         blinking.setFlashRate(flashRate, 0);
 
@@ -315,11 +315,8 @@ namespace {
         };
 
         Command star;
-        Command hash;
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x16, star));
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, hash));
         blinking.apply(star, 35);
-        blinking.apply(hash, 45);
         assertFill(blinking, 45, black);
         for (uint32_t start = 60; start <= 300; start += 60) {
             assertFrame(start, flashOrange);
@@ -329,6 +326,97 @@ namespace {
 
         blinking.apply(star, 350);
         assertFrame(350, orange);
+    }
+
+    // One # press makes three unevenly spaced hits and rejoins the beat across clock rollover.
+    void testDoubleFadedLineStutter() {
+        constexpr size_t count = 60;
+        constexpr uint32_t start = UINT32_MAX - 74;
+        const uint16_t tempos[] = {strip::minBpm, strip::maxPulseBpm};
+        const struct {
+            uint32_t timeMs;
+            int16_t phaseOffset;
+        } samples[] = {{24, 0}, {25, 10000}, {89, 10000}, {90, -7500}, {179, -7500},
+                       {180, 0}, {240, 0}, {290, 0}, {300, 0}, {700, 0}};
+        Command hash;
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, hash));
+        for (const uint16_t bpm : tempos) {
+            Controller controller(start);
+            controller.apply(Command::forGroup(Group::Background), start);
+            controller.setTempo(bpm, start);
+            Pixel pixels[count];
+            Pixel expected[count];
+            for (const auto& sample : samples) {
+                const uint32_t now = start + sample.timeMs;
+                if (sample.timeMs == 25) {
+                    controller.apply(hash, now);
+                }
+                strip::Playback time;
+                time.advance(sample.timeMs, bpm);
+                time.phase = (int32_t(time.phase) + strip::unitsPerBeat + sample.phaseOffset) % strip::unitsPerBeat;
+                strip::renderDoubleFadedMovingLines(orange, time, expected, count);
+                controller.render(now, pixels, count);
+                TEST_ASSERT_EQUAL_MEMORY(expected, pixels, sizeof(pixels));
+            }
+        }
+    }
+
+    // A rapid second press restarts the burst, which stays visible through a blink's dark interval.
+    void testDoubleFadedLineStutterOverBlink() {
+        constexpr Pixel flashOrange{192, 52, 0};
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        controller.apply({Command::ToggleVariation, 1}, 0);
+        controller.setFlashRate(120, 0);
+        const auto assertFrame = [&](uint32_t now, uint16_t phase) {
+            strip::Playback time;
+            time.phase = phase;
+            Pixel expected[frameSize];
+            strip::renderDoubleFadedMovingLines(flashOrange, time, expected, frameSize);
+            controller.render(now, frame, frameSize);
+            TEST_ASSERT_EQUAL_MEMORY(expected, frame, sizeof(frame));
+        };
+
+        const Command stutter{Command::ToggleVariation, 2};
+        controller.apply(stutter, 210);
+        assertFrame(210, 35200);
+        assertFrame(275, 25500);
+        controller.apply(stutter, 280);
+        assertFrame(280, 43600);
+        assertFrame(435, 52200);
+        assertFrame(494, 59280);
+        assertFill(controller, 495, black);
+        assertFrame(500, 0);
+    }
+
+    // Blackout fades the visible stutter frame, then waking or reselecting resumes ordinary motion.
+    void testDoubleFadedLineStutterReset() {
+        Controller controller;
+        controller.apply(Command::forGroup(Group::Background), 0);
+        const Command stutter{Command::ToggleVariation, 2};
+        controller.apply(stutter, 100);
+        Pixel held[frameSize];
+        controller.render(135, held, frameSize);
+        controller.apply(Command::ToggleBlackout, 135);
+        controller.apply(stutter, 159);
+        controller.render(175, frame, frameSize);
+        for (size_t i = 0; i < frameSize; ++i) {
+            assertColor(strip::scaleColor(held[i], 235), frame[i]);
+        }
+
+        controller.apply(Command::ToggleBlackout, 180);
+        strip::Playback time;
+        time.advance(180, 120);
+        Pixel expected[frameSize];
+        strip::renderDoubleFadedMovingLines(orange, time, expected, frameSize);
+        controller.render(180, frame, frameSize);
+        TEST_ASSERT_EQUAL_MEMORY(expected, frame, sizeof(frame));
+
+        controller.apply(stutter, 190);
+        controller.apply({Command::SelectAnimation, 1}, 200);
+        controller.render(200, frame, frameSize);
+        assertColor({24, 6, 0}, frame[0]);
+        assertColor(black, frame[1]);
     }
 
     // Live rate edits preserve the two phases, and blackout holds the visible flash frame.
@@ -357,9 +445,9 @@ namespace {
         }
 
         controller.apply(Command::ToggleBlackout, 170);
-        assertFill(controller, 399, black);
-        controller.render(400, frame, frameSize);
-        assertColor(flashOrange, frame[13]);
+        assertFill(controller, 628, black);
+        controller.render(629, frame, frameSize);
+        assertColor(flashOrange, frame[10]);
     }
 
     // The documented eight-pixel sweep continues moving through the dark half of the beat.
@@ -747,6 +835,9 @@ int main() {
     RUN_TEST(testBackgroundRemoteNavigation);
     RUN_TEST(testDoubleFadedLineBlackout);
     RUN_TEST(testDoubleFadedLineBlink);
+    RUN_TEST(testDoubleFadedLineStutter);
+    RUN_TEST(testDoubleFadedLineStutterOverBlink);
+    RUN_TEST(testDoubleFadedLineStutterReset);
     RUN_TEST(testDoubleFadedLineFlashRateEdit);
     RUN_TEST(testBlinkingSweepFrames);
     RUN_TEST(testOscillatingLineBounds);

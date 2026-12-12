@@ -23,7 +23,7 @@ namespace strip {
             return static_cast<uint8_t>(value);
         }
 
-        // Variations of an animation occupy consecutive modes in the renderer's enum.
+        // Persistent variations occupy consecutive modes. B:1 also has a momentary # action.
         constexpr Animation background[] = {
             {Renderer::DoubleFadedMovingLines, mode(DoubleFadedLineMode::Steady), 2, maxPulseBpm},
             {Renderer::MovingLine, mode(LineMotion::Oscillating), 1, maxPulseBpm},
@@ -80,6 +80,7 @@ namespace strip {
         playback.advance(elapsedMs, clampTempo(selections[groupIndex].bpm));
         flashPhase = advanceBeatUnits(flashPhase, elapsedMs, flashRate) % unitsPerBeat;
         fadeRemainingMs = elapsedMs < fadeRemainingMs ? fadeRemainingMs - elapsedMs : 0;
+        stutterRemainingMs = elapsedMs < stutterRemainingMs ? stutterRemainingMs - elapsedMs : 0;
         lastMs = nowMs;
     }
 
@@ -115,7 +116,12 @@ namespace strip {
             case Command::ToggleVariation: {
                 const uint8_t requested = command.selection;
                 const auto& animation = group.animations[animationIndex];
-                if (!off && requested != 0 && requested < animation.variationCount) {
+                if (off || requested == 0) {
+                    return;
+                }
+                if (animation.renderer == Renderer::DoubleFadedMovingLines && requested == 2) {
+                    stutterRemainingMs = doubleFadedLineStutterMs;
+                } else if (requested < animation.variationCount) {
                     variation = variation == requested ? 0 : requested;
                 }
                 return;
@@ -126,10 +132,12 @@ namespace strip {
                 if (off && command.type == Command::ToggleBlackout) {
                     blackoutFrame = playback;
                     blackoutFlashPhase = flashPhase;
+                    blackoutStutterRemainingMs = stutterRemainingMs;
                     fadeRemainingMs = blackoutFadeMs;
                 } else {
                     fadeRemainingMs = 0;
                 }
+                stutterRemainingMs = 0;
                 return;
         }
         variation = 0;
@@ -137,6 +145,7 @@ namespace strip {
         fadeRemainingMs = 0;
         playback = Playback{};
         flashPhase = 0;
+        stutterRemainingMs = 0;
     }
 
     uint16_t Controller::tempoLimit() const {
@@ -190,7 +199,8 @@ namespace strip {
                 const auto lineMode = static_cast<DoubleFadedLineMode>(selectedMode);
                 const Pixel color = lineMode == DoubleFadedLineMode::Blink ? lineBlinkColor : lightColor;
                 const uint16_t visibilityPhase = off ? blackoutFlashPhase : flashPhase;
-                renderDoubleFadedMovingLines(color, time, pixels, count, lineMode, visibilityPhase);
+                const uint8_t stutterMs = off ? blackoutStutterRemainingMs : stutterRemainingMs;
+                renderDoubleFadedMovingLines(color, time, pixels, count, lineMode, visibilityPhase, stutterMs);
                 break;
             }
         }

@@ -46,4 +46,4 @@
 
 ## Combinations that look good:
 A)
-- moving lines [+blinking on top] -> low bpm random flashing segments [increase bpm till drop] -> turn off -> random flashing segments high bpm
+- moving lines [+stuttering+blinking on top] -> low bpm random flashing segments [increase bpm till drop] -> turn off -> random flashing segments high bpm [may decrease as music intensity goes down]
