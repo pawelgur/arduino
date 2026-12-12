@@ -4,6 +4,7 @@
         e.g. playing one main, switching to high intensity, then want to switch to different main right away
         e.g. playing one main, want to switch to high intensity with low bpm to increase it during playtime [without backgroun bpm control would switch to last bpm setting for high intensity]
     - crossfade switch - enable when need a nice fade-in fade-out when switching animation (different from immediate switch for high-intensite)
+    - match beat swith - animation will match beat (both bpm and beat moment)
 
 
 - need more buttons to quickly switch without changing groups first

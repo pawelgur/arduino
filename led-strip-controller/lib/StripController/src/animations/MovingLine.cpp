@@ -2,7 +2,7 @@
 
 namespace strip {
 
-    // B:2 Oscillating line (Oscillating), B:6 Moving line (Forward), D:1 Blinking moving line (Blinking).
+    // B:3 Oscillating line (Oscillating), B:7 Moving line (Forward), D:1 Blinking moving line (Blinking).
     void renderMovingLine(LineMotion motion, size_t width, Pixel color, const Playback& playback,
                           Pixel* pixels, size_t count) {
         if (width > count) {

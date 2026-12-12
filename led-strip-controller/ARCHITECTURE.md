@@ -1,6 +1,6 @@
 # LED strip controller architecture
 
-**Arduino Uno R3.** The controller drives one RGB strip currently configured for 60 pixels and takes input from four buttons, an IR remote, a tempo knob, and a B:1 flash-rate knob. The selected animation and variation describe what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
+**Arduino Uno R3.** The controller drives one RGB strip currently configured for 60 pixels and takes input from four buttons, an IR remote, a tempo knob, and a flash-rate knob. The selected animation and variation describe what to draw. The renderer turns that description and an explicit time into RGB pixels. The output adapter sends the frame to the strip. The same renderer can draw into a native test buffer or, later, a desktop preview.
 
 ## Wiring
 
@@ -17,7 +17,7 @@ The Arduino Uno R3 drives a 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and r
 | `D10` | One contact of the **Blackout** button | Digital input |
 | `D12` | LED strip `DIN` through a series resistor | Digital output |
 | `A0` | Tempo potentiometer wiper (center terminal) | Analog input |
-| `A1` | Flash-rate potentiometer wiper (center terminal) | Sets the `B:1` blink rate |
+| `A1` | Flash-rate potentiometer wiper (center terminal) | Sets the blink rate for `B:1` and `B:2` |
 | `5V` | IR receiver `VCC` or `+` and one outer terminal of each potentiometer | Control power output |
 | `GND` | Common ground shared by the four remaining button contacts, the other outer terminal of each potentiometer, IR receiver ground, strip `GND`, and strip supply negative | Ground |
 | USB | USB cable to the computer or USB power source | Uno power and firmware upload |
@@ -49,11 +49,12 @@ Each group has a letter code. Animation numbers start at 1 in each group, so `B:
 | Group | Code | Animation | Variations | Knob range | Behavior |
 | --- | --- | --- | --- | --- | --- |
 | Background | `B:1` | Double-faded moving lines | Steady, blink, one-shot stutter | A0 10–200 BPM, A1 60–1,000 flashes/min | A new line starts entering on each motion beat. The blink has its own flash rate. The stutter briefly shifts the lines out of step. |
-| Background | `B:2` | Oscillating line | — | 10–200 BPM | The whole 18-pixel line stays visible for an eased round trip each beat. |
-| Background | `B:3` | Fading lines | Forward, reverse | 10–150 BPM | Six-pixel cubic gradients with eight-pixel gaps advance one repeat per beat. |
-| Background | `B:4` | Center fades (center-out) | — | 10–200 BPM | Two mirrored heads with cubic tails a quarter of the strip long travel from the center to the edges once per beat. |
-| Background | `B:5` | Center fades (oscillating) | — | 10–200 BPM | The mirrored heads make one eased round trip between the center and edges per beat. |
-| Background | `B:6` | Moving line | — | 10–200 BPM | An 18-pixel line sweeps the strip once per beat and clips at the far end. |
+| Background | `B:2` | Fading lines from center | Steady, blink | A0 10–200 BPM, A1 60–1,000 flashes/min | A lit center expands to two line widths, then splits into two lines that travel off opposite ends. Each outer tip fades and each inner edge stays solid. |
+| Background | `B:3` | Oscillating line | — | 10–200 BPM | The whole 18-pixel line stays visible for an eased round trip each beat. |
+| Background | `B:4` | Fading lines | Forward, reverse | 10–150 BPM | Six-pixel cubic gradients with eight-pixel gaps advance one repeat per beat. |
+| Background | `B:5` | Center fades (center-out) | — | 10–200 BPM | Two mirrored heads with cubic tails a quarter of the strip long travel from the center to the edges once per beat. |
+| Background | `B:6` | Center fades (oscillating) | — | 10–200 BPM | The mirrored heads make one eased round trip between the center and edges per beat. |
+| Background | `B:7` | Moving line | — | 10–200 BPM | An 18-pixel line sweeps the strip once per beat and clips at the far end. |
 | High intensity pre-drop | `P:1` | Blinking segments (alternating) | Standard, narrow | 10–1,000 BPM | Standard swaps lit and dark blocks of seven pixels on the 60-pixel strip. Narrow shifts four-pixel blocks by six pixels within a twelve-pixel repeat. |
 | High intensity pre-drop | `P:2` | Random flash pixels | — | 10–1,000 BPM | Lights about a third of the pixels in a new pattern each beat. |
 | High intensity pre-drop | `P:3` | Random flash segments | — | 10–1,000 BPM | Repeats eight lit pixels and ten dark pixels with one random offset per beat. |
@@ -65,9 +66,13 @@ Each group has a letter code. Animation numbers start at 1 in each group, so `B:
 
 The default color is RGB (96, 26, 0). Blinking effects light up for the first half of each flash cycle. Selecting a random flash animation restarts its deterministic sequence. [Animation catalog](lib/StripController/src/StripController.cpp) · [Double-faded moving lines](lib/StripController/src/animations/DoubleFadedMovingLines.cpp) · [Moving line](lib/StripController/src/animations/MovingLine.cpp) · [Fading lines](lib/StripController/src/animations/FadingLines.cpp) · [Beat flashes](lib/StripController/src/animations/BeatFlashes.cpp) · [Full strip](lib/StripController/src/animations/FullStripLight.cpp)
 
-In `B:1`, lines span 28% of the strip and gaps span 33%, rounded to the nearest pixel. The current 60-pixel strip uses 17-pixel lines and 20-pixel gaps. Each quadratic fade takes one sixth of the line width, leaving about two thirds at full brightness. The pattern advances by one line and gap per A0 beat. A1 sets the blink rate independently. At 60 flashes per minute, each flash spends 500 ms on and 500 ms off. At 1,000 flashes per minute, it spends 30 ms on and 30 ms off. The blink variation doubles the visible lines' peak RGB values to (192, 52, 0), preserving their orange hue and fades. The lines continue moving through the dark intervals.
+In `B:1`, lines span 28% of the strip and gaps span 33%, rounded to the nearest pixel. The current 60-pixel strip uses 17-pixel lines and 20-pixel gaps. Each quadratic fade takes one sixth of the line width, leaving about two thirds at full brightness. The pattern advances by one line and gap per A0 beat.
 
 A stutter jumps one sixth of a beat ahead of the live position at the press, then jumps one eighth of a beat behind at 65 ms. At 155 ms it snaps back onto the live beat. That third hit stays visible for another 60 ms, then the selected steady or blink look resumes. The two clocks keep running through the burst, and a fresh press restarts it. Blackout cancels the burst, and a fading blackout holds the frame at the time of the blackout press.
+
+On the 60-pixel strip, `B:2` starts each beat with four lit pixels at the center and reaches 28 pixels before splitting into two 14-pixel lines. Each line shortens by 40% of its starting width, rounded to the nearest pixel, with a quadratic ease-in. The 14-pixel lines reach eight pixels when their outer tips reach the strip ends. The outer four pixels use a quadratic fade and the inner edge stays at full brightness as the line exits. [Renderer](lib/StripController/src/animations/DoubleFadedMovingLines.cpp)
+
+A1 sets the blink rate independently of the motion tempo in `B:1` and `B:2`. At 60 flashes per minute, each flash spends 500 ms on and 500 ms off. At 1,000 flashes per minute, it spends 30 ms on and 30 ms off. The blink variation doubles the visible lines' peak RGB values to (192, 52, 0), preserving their orange hue and fades. The lines continue moving through the dark intervals.
 
 ## Control setup and mapping
 
@@ -84,7 +89,7 @@ A stutter jumps one sixth of a beat ahead of the live position at the press, the
 | IR `#` | Trigger one stutter in `B:1`. |
 | IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the current animation immediately. |
 | A0 knob | Turn to set the current group's BPM using the active animation's range. |
-| A1 knob | Turn to set the `B:1` blink variation's independent flash rate. |
+| A1 knob | Turn to set the independent flash rate for the `B:1` and `B:2` blink variations. |
 
 D10 and IR `0` toggle the same blackout state. Playback timing continues during blackout, and waking restores the current animation and variation. Use IR Up or Down to select Uncategorized.
 
@@ -92,7 +97,7 @@ Startup selects `U:1`. Each group starts with animation 1 and 120 BPM. The first
 
 Selecting a group or animation turns the strip on and restarts playback in its default look. Pressing the key for an active toggle restores the default look. Switching looks preserves the current beat phase and elapsed motion time. Both modification keys have no effect during blackout.
 
-Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines or **6** for the original moving line. Press `*` in `B:1` to toggle blinking and `#` for a stutter. IR Left wraps from `B:1` to `B:6`, and IR Right wraps from `B:6` to `B:1`.
+Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines, **2** for fading lines from center, or **7** for the original moving line. Press `*` in `B:1` or `B:2` to toggle blinking. Press `#` in `B:1` for a stutter. IR Left wraps from `B:1` to `B:7`, and IR Right wraps from `B:7` to `B:1`.
 
 The legacy 17-button remote uses NEC address `0x00`. Up/Down are `0x18`/`0x52`, Left/Right are `0x08`/`0x5A`, `*` is `0x16`, `#` is `0x0D`, and `0` is `0x19`. Keys `1` through `9` are `0x45`, `0x46`, `0x47`, `0x44`, `0x40`, `0x43`, `0x07`, `0x15`, and `0x09`. OK is unused. Holding a button triggers one action. [Button mapping](lib/StripController/src/InputFilters.cpp) · [IR adapter](src/IrInput.cpp) · [Arduino-IRremote 17-key mapping](https://github.com/Arduino-IRremote/Arduino-IRremote/blob/v4.7.1/examples/IRDispatcherDemo/DemoIRCommandMapping.h)
 

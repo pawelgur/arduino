@@ -12,4 +12,7 @@ namespace strip {
                                     DoubleFadedLineMode mode = DoubleFadedLineMode::Steady, uint16_t flashPhase = 0,
                                     uint8_t stutterRemainingMs = 0);
 
+    void renderFadingLinesFromCenter(Pixel color, uint16_t phase, Pixel* pixels, size_t count,
+                                    DoubleFadedLineMode mode = DoubleFadedLineMode::Steady, uint16_t flashPhase = 0);
+
 }

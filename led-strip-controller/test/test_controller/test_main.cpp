@@ -115,7 +115,7 @@ namespace {
     void testMovingLineControls() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 100);
-        controller.apply({Command::SelectAnimation, 6}, 100);
+        controller.apply({Command::SelectAnimation, 7}, 100);
         controller.render(350, frame, frameSize);
         assertLine(frame, frameSize, 10, 20);
         controller.setTempo(60, 350);
@@ -123,7 +123,7 @@ namespace {
         assertLine(frame, frameSize, 19, 20);
         controller.render(850, frame, frameSize);
         assertLine(frame, frameSize, 0, 18);
-        controller.apply({Command::SelectAnimation, 2}, 850);
+        controller.apply({Command::SelectAnimation, 3}, 850);
         controller.render(1350, frame, frameSize);
         assertLine(frame, frameSize, 2, 20);
         controller.apply(Command::forGroup(Group::PostDrop), 1350);
@@ -250,25 +250,34 @@ namespace {
         assertColor(black, frame[7]);
     }
 
-    // Remote digits select B:1 and B:6, and # leaves B:6 alone.
+    // Remote digits select B:1, B:2 and B:7, and B:2 restarts each beat.
     void testBackgroundRemoteNavigation() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
         Command command;
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x43, command));  // 6
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x07, command));  // 7
         controller.apply(command, 100);
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x0D, command));  // #
         controller.apply(command, 100);
         controller.render(100, frame, frameSize);
         assertLine(frame, frameSize, 0, 18);
 
-        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x45, command));  // 1
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x46, command));  // 2
         controller.apply(command, 200);
         controller.render(200, frame, frameSize);
+        assertLine(frame, frameSize, 9, 11);
+        controller.render(450, frame, frameSize);
+        assertColor(black, frame[9]);
+        controller.render(700, frame, frameSize);
+        assertLine(frame, frameSize, 9, 11);
+
+        TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x45, command));  // 1
+        controller.apply(command, 700);
+        controller.render(700, frame, frameSize);
         assertColor({24, 6, 0}, frame[0]);
         assertColor(black, frame[1]);
 
-        controller.render(400, frame, frameSize);
+        controller.render(900, frame, frameSize);
         assertColor({24, 6, 0}, frame[5]);
         assertColor(black, frame[6]);
     }
@@ -287,13 +296,10 @@ namespace {
         assertColor(black, frame[10]);
     }
 
-    // A1 maps to 60–1,000 flashes per minute while motion follows A0.
-    void testDoubleFadedLineBlink() {
+    // Both line blinks use A1 for 60–1,000 flashes per minute while motion follows A0.
+    void testBackgroundLineBlink() {
         constexpr uint16_t bpm = 120;
         constexpr Pixel flashOrange{192, 52, 0};
-        Controller blinking;
-        blinking.apply(Command::forGroup(Group::Background), 0);
-        blinking.setTempo(bpm, 0);
         strip::TempoKnob flashRateKnob{strip::minFlashRate};
         uint16_t flashRate;
         TEST_ASSERT_TRUE(flashRateKnob.read(0, strip::maxBlinkBpm, flashRate));
@@ -301,31 +307,41 @@ namespace {
         TEST_ASSERT_TRUE(flashRateKnob.read(512, strip::maxBlinkBpm, flashRate));
         TEST_ASSERT_EQUAL_UINT16(530, flashRate);
         TEST_ASSERT_TRUE(flashRateKnob.read(1023, strip::maxBlinkBpm, flashRate));
-        blinking.setFlashRate(flashRate, 0);
-
-        const auto assertFrame = [&](uint32_t now, Pixel color) {
-            strip::Playback time;
-            time.advance(now, bpm);
-            Pixel expected[frameSize];
-            strip::renderDoubleFadedMovingLines(color, time, expected, frameSize);
-            blinking.render(now, frame, frameSize);
-            for (size_t i = 0; i < frameSize; ++i) {
-                assertColor(expected[i], frame[i]);
-            }
-        };
-
         Command star;
         TEST_ASSERT_TRUE(strip::mapRemoteButton(0x00, 0x16, star));
-        blinking.apply(star, 35);
-        assertFill(blinking, 45, black);
-        for (uint32_t start = 60; start <= 300; start += 60) {
-            assertFrame(start, flashOrange);
-            assertFrame(start + 29, flashOrange);
-            assertFill(blinking, start + 30, black);
-        }
+        for (uint8_t number = 1; number <= 2; ++number) {
+            Controller blinking;
+            blinking.apply(Command::forGroup(Group::Background), 0);
+            blinking.apply({Command::SelectAnimation, number}, 0);
+            blinking.setTempo(bpm, 0);
+            blinking.setFlashRate(flashRate, 0);
 
-        blinking.apply(star, 350);
-        assertFrame(350, orange);
+            const auto assertFrame = [&](uint32_t now, Pixel color) {
+                strip::Playback time;
+                time.advance(now, bpm);
+                Pixel expected[frameSize];
+                if (number == 1) {
+                    strip::renderDoubleFadedMovingLines(color, time, expected, frameSize);
+                } else {
+                    strip::renderFadingLinesFromCenter(color, time.phase, expected, frameSize);
+                }
+                blinking.render(now, frame, frameSize);
+                for (size_t i = 0; i < frameSize; ++i) {
+                    assertColor(expected[i], frame[i]);
+                }
+            };
+
+            blinking.apply(star, 35);
+            assertFill(blinking, 45, black);
+            for (uint32_t start = 60; start <= 300; start += 60) {
+                assertFrame(start, flashOrange);
+                assertFrame(start + 29, flashOrange);
+                assertFill(blinking, start + 30, black);
+            }
+
+            blinking.apply(star, 350);
+            assertFrame(350, orange);
+        }
     }
 
     // One # press makes three unevenly spaced hits and rejoins the beat across clock rollover.
@@ -511,6 +527,7 @@ namespace {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
         controller.apply(Command::NextAnimation, 0);
+        controller.apply(Command::NextAnimation, 0);
         controller.apply(Command::NextGroup, 50);
         controller.apply({Command::SelectAnimation, 3}, 50);
         Pixel randomSegments[frameSize];
@@ -538,7 +555,7 @@ namespace {
         controller.setTempo(bpm, 0);
 
         controller.apply(Command::NextGroup, 100);
-        controller.apply({Command::SelectAnimation, 6}, 100);
+        controller.apply({Command::SelectAnimation, 7}, 100);
         TEST_ASSERT_FALSE(knob.read(610, controller.tempoLimit(), bpm));
         TEST_ASSERT_TRUE(knob.read(269, controller.tempoLimit(), bpm));
         TEST_ASSERT_EQUAL_UINT16(60, bpm);
@@ -570,7 +587,10 @@ namespace {
         controller.render(30, frame, frameSize);
         assertColor({24, 6, 0}, frame[0]);
         assertColor(black, frame[1]);
-        controller.apply({Command::SelectAnimation, 3}, 100);
+        controller.apply(Command::NextAnimation, 40);
+        controller.render(40, frame, frameSize);
+        assertLine(frame, frameSize, 9, 11);
+        controller.apply({Command::SelectAnimation, 4}, 100);
         controller.apply({Command::SelectAnimation, 9}, 350);
         controller.render(350, frame, frameSize);
         assertColor(orange, frame[7]);
@@ -614,11 +634,11 @@ namespace {
     void testBlackoutAndWake() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
-        controller.apply({Command::SelectAnimation, 3}, 0);
+        controller.apply({Command::SelectAnimation, 4}, 0);
         controller.apply({Command::ToggleVariation, 1}, 0);
         controller.apply(Command::ToggleBlackout, 100);
         controller.apply({Command::ToggleVariation, 1}, 150);
-        controller.apply({Command::SelectAnimation, 7}, 200);
+        controller.apply({Command::SelectAnimation, 8}, 200);
         controller.apply(Command::ToggleBlackout, 250);
         controller.render(250, frame, frameSize);
         assertColor(orange, frame[12]);
@@ -628,7 +648,7 @@ namespace {
         controller.render(300, frame, frameSize);
         assertLine(frame, frameSize, 9, 11);
         controller.apply(Command::ToggleBlackout, 400);
-        controller.apply({Command::SelectAnimation, 2}, 500);
+        controller.apply({Command::SelectAnimation, 3}, 500);
         controller.render(500, frame, frameSize);
         assertLine(frame, frameSize, 0, 18);
         controller.apply(Command::ToggleBlackout, 600);
@@ -675,11 +695,76 @@ namespace {
         strip::renderFadingLines(strip::FadeMotion::CenterOut, orange, 0, nullptr, 0);
     }
 
+    // The lines grow from four center pixels, then ease from 14 to eight pixels before clipping out.
+    void testFadingLinesFromCenter() {
+        constexpr size_t count = 60;
+        constexpr size_t half = count / 2;
+        constexpr Pixel white{255, 255, 255};
+        constexpr uint8_t fade[] = {10, 41, 92, 163};
+        const struct {
+            uint16_t phase;
+            size_t start;
+            size_t end;
+        } frames[] = {
+            {0, 0, 2}, {10000, 0, 8}, {20000, 0, 14}, {21500, 1, 15},
+            {26500, 4, 18}, {28000, 6, 19}, {33000, 10, 22}, {38000, 14, 25},
+            {41000, 17, 27}, {42500, 19, 28}, {46000, 22, 30}, {49000, 24, 32},
+            {58000, 29, 37}, {59999, 30, 38}
+        };
+        Pixel pixels[count];
+        for (const auto& expected : frames) {
+            strip::renderFadingLinesFromCenter(white, expected.phase, pixels, count);
+            for (size_t radius = 0; radius < half; ++radius) {
+                uint8_t level = 0;
+                if (radius >= expected.start && radius < expected.end) {
+                    const size_t fromTip = expected.end - 1 - radius;
+                    if (expected.phase == 0) {
+                        level = fromTip == 0 ? 63 : 255;
+                    } else {
+                        level = fromTip < sizeof(fade) ? fade[fromTip] : 255;
+                    }
+                }
+                assertColor({level, level, level}, pixels[half - 1 - radius]);
+                assertColor({level, level, level}, pixels[half + radius]);
+            }
+        }
+    }
+
+    // Odd strips share one center pixel, longer strips scale the shortening, and a single pixel clips out.
+    void testFadingLinesFromCenterStripSizes() {
+        Pixel pixels[100];
+        strip::renderFadingLinesFromCenter(orange, 0, pixels, 27);
+        assertLine(pixels, 27, 13, 14);
+
+        strip::renderFadingLinesFromCenter(orange, 20500, pixels, 27);
+        assertColor(black, pixels[13]);
+        assertColor(orange, pixels[12]);
+        assertColor(orange, pixels[9]);
+        assertColor({43, 12, 0}, pixels[8]);
+        assertColor({11, 3, 0}, pixels[7]);
+        assertColor(black, pixels[6]);
+        for (size_t i = 0; i < 13; ++i) {
+            assertColor(pixels[i], pixels[26 - i]);
+        }
+
+        // On 100 pixels, each 23-pixel line has shortened to 14 pixels at the edge.
+        strip::renderFadingLinesFromCenter(orange, 46000, pixels, 100);
+        assertColor({2, 0, 0}, pixels[0]);
+        assertColor(orange, pixels[13]);
+        assertColor(black, pixels[14]);
+
+        strip::renderFadingLinesFromCenter(orange, 0, pixels, 1);
+        assertColor(orange, pixels[0]);
+        strip::renderFadingLinesFromCenter(orange, 59999, pixels, 1);
+        assertColor(black, pixels[0]);
+        strip::renderFadingLinesFromCenter(orange, 0, nullptr, 0);
+    }
+
     // Fading lines cycles directions and each Center fades motion has its own number.
     void testFadingLineControls() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 0);
-        controller.apply({Command::SelectAnimation, 3}, 0);
+        controller.apply({Command::SelectAnimation, 4}, 0);
         controller.setTempo(60, 0);
         controller.render(500, frame, frameSize);
         TEST_ASSERT_EQUAL_UINT16(150, controller.tempoLimit());
@@ -696,7 +781,7 @@ namespace {
         controller.render(1000, frame, frameSize);
         assertColor(orange, frame[7]);
 
-        controller.apply({Command::SelectAnimation, 4}, 1000);
+        controller.apply({Command::SelectAnimation, 5}, 1000);
         controller.render(1000, frame, frameSize);
         assertLine(frame, frameSize, 9, 11);
         TEST_ASSERT_EQUAL_UINT16(200, controller.tempoLimit());
@@ -706,7 +791,7 @@ namespace {
         controller.render(1500, frame, frameSize);
         assertColor(orange, frame[4]);
 
-        controller.apply({Command::SelectAnimation, 5}, 1500);
+        controller.apply({Command::SelectAnimation, 6}, 1500);
         controller.apply({Command::ToggleVariation, 1}, 2000);
         controller.render(2000, frame, frameSize);
         assertColor(orange, frame[0]);
@@ -825,6 +910,8 @@ int main() {
     RUN_TEST(testBlackoutAndWake);
     RUN_TEST(testFadingSegments);
     RUN_TEST(testCenterFades);
+    RUN_TEST(testFadingLinesFromCenter);
+    RUN_TEST(testFadingLinesFromCenterStripSizes);
     RUN_TEST(testFadingLineControls);
     RUN_TEST(testMovingLineControls);
     RUN_TEST(testDoubleFadedLineMovement);
@@ -834,7 +921,7 @@ int main() {
     RUN_TEST(testDoubleFadedLineTempo);
     RUN_TEST(testBackgroundRemoteNavigation);
     RUN_TEST(testDoubleFadedLineBlackout);
-    RUN_TEST(testDoubleFadedLineBlink);
+    RUN_TEST(testBackgroundLineBlink);
     RUN_TEST(testDoubleFadedLineStutter);
     RUN_TEST(testDoubleFadedLineStutterOverBlink);
     RUN_TEST(testDoubleFadedLineStutterReset);

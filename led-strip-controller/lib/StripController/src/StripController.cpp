@@ -9,7 +9,9 @@ namespace strip {
 
     namespace {
 
-        enum class Renderer : uint8_t { MovingLine, FadingLines, BeatFlashes, FullStrip, DoubleFadedMovingLines };
+        enum class Renderer : uint8_t {
+            MovingLine, FadingLines, BeatFlashes, FullStrip, DoubleFadedMovingLines, FadingLinesFromCenter
+        };
 
         struct Animation {
             Renderer renderer;
@@ -26,6 +28,7 @@ namespace strip {
         // Persistent variations occupy consecutive modes. B:1 also has a momentary # action.
         constexpr Animation background[] = {
             {Renderer::DoubleFadedMovingLines, mode(DoubleFadedLineMode::Steady), 2, maxPulseBpm},
+            {Renderer::FadingLinesFromCenter, mode(DoubleFadedLineMode::Steady), 2, maxPulseBpm},
             {Renderer::MovingLine, mode(LineMotion::Oscillating), 1, maxPulseBpm},
             {Renderer::FadingLines, mode(FadeMotion::Forward), 2, 150},
             {Renderer::FadingLines, mode(FadeMotion::CenterOut), 1, maxPulseBpm},
@@ -195,12 +198,17 @@ namespace strip {
             case Renderer::FadingLines:
                 renderFadingLines(static_cast<FadeMotion>(selectedMode), lightColor, time.phase, pixels, count);
                 break;
+            case Renderer::FadingLinesFromCenter:
             case Renderer::DoubleFadedMovingLines: {
                 const auto lineMode = static_cast<DoubleFadedLineMode>(selectedMode);
                 const Pixel color = lineMode == DoubleFadedLineMode::Blink ? lineBlinkColor : lightColor;
                 const uint16_t visibilityPhase = off ? blackoutFlashPhase : flashPhase;
-                const uint8_t stutterMs = off ? blackoutStutterRemainingMs : stutterRemainingMs;
-                renderDoubleFadedMovingLines(color, time, pixels, count, lineMode, visibilityPhase, stutterMs);
+                if (animation.renderer == Renderer::FadingLinesFromCenter) {
+                    renderFadingLinesFromCenter(color, time.phase, pixels, count, lineMode, visibilityPhase);
+                } else {
+                    const uint8_t stutterMs = off ? blackoutStutterRemainingMs : stutterRemainingMs;
+                    renderDoubleFadedMovingLines(color, time, pixels, count, lineMode, visibilityPhase, stutterMs);
+                }
                 break;
             }
         }

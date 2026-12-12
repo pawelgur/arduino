@@ -16,7 +16,7 @@ namespace strip {
 
     }
 
-    // B:3 Fading lines (Forward, Reverse), B:4 Center fades (CenterOut), B:5 Center fades (CenterOscillation).
+    // B:4 Fading lines (Forward, Reverse), B:5 Center fades (CenterOut), B:6 Center fades (CenterOscillation).
     void renderFadingLines(FadeMotion motion, Pixel color, uint16_t phase, Pixel* pixels, size_t count) {
         if (count == 0) {
             return;
