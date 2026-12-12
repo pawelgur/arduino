@@ -7,15 +7,15 @@ namespace {
 
     struct ControlButton {
         uint8_t pin;
-        strip::Group group;
+        strip::Command command;
         strip::Button filter;
     };
 
     ControlButton buttons[] = {
-        {board::backgroundPin, strip::Group::Background, {}},
-        {board::preDropPin, strip::Group::PreDrop, {}},
-        {board::postDropPin, strip::Group::PostDrop, {}},
-        {board::uncategorizedPin, strip::Group::Uncategorized, {}}
+        {board::backgroundPin, strip::Command::forGroup(strip::Group::Background), {}},
+        {board::preDropPin, strip::Command::forGroup(strip::Group::PreDrop), {}},
+        {board::postDropPin, strip::Command::forGroup(strip::Group::PostDrop), {}},
+        {board::blackoutPin, strip::Command::ToggleBlackoutInstantly, {}}
     };
     strip::TempoKnob knob;
     strip::Controller controller;
@@ -27,7 +27,7 @@ namespace {
     void pollInputs(uint32_t nowMs) {
         for (auto& button : buttons) {
             if (button.filter.pressed(digitalRead(button.pin) == LOW, nowMs)) {
-                controller.apply(strip::Command::forGroup(button.group), nowMs);
+                controller.apply(button.command, nowMs);
             }
         }
         strip::Command remoteCommand;

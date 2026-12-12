@@ -73,7 +73,7 @@ namespace strip {
 
     void Controller::advanceTo(uint32_t nowMs) {
         const uint32_t elapsedMs = nowMs - lastMs;
-        playback.advance(elapsedMs, tempo);
+        playback.advance(elapsedMs, clampTempo(selections[groupIndex].bpm));
         fadeRemainingMs = elapsedMs < fadeRemainingMs ? fadeRemainingMs - elapsedMs : 0;
         lastMs = nowMs;
     }
@@ -81,7 +81,7 @@ namespace strip {
     void Controller::apply(Command command, uint32_t nowMs) {
         advanceTo(nowMs);
         const auto& group = groups[groupIndex];
-        auto& animationIndex = selectedAnimations[groupIndex];
+        auto& animationIndex = selections[groupIndex].animationIndex;
         switch (command.type) {
             case Command::PreviousGroup:
                 groupIndex = (groupIndex + groupCount - 1) % groupCount;
@@ -113,8 +113,9 @@ namespace strip {
                 }
                 return;
             case Command::ToggleBlackout:
+            case Command::ToggleBlackoutInstantly:
                 off = !off;
-                if (off) {
+                if (off && command.type == Command::ToggleBlackout) {
                     blackoutFrame = playback;
                     fadeRemainingMs = blackoutFadeMs;
                 } else {
@@ -128,24 +129,23 @@ namespace strip {
         off = false;
         fadeRemainingMs = 0;
         playback = Playback{};
-        if (tempo > tempoLimit()) {
-            tempo = tempoLimit();
-        }
     }
 
     uint16_t Controller::tempoLimit() const {
-        return groups[groupIndex].animations[selectedAnimations[groupIndex]].maxBpm;
+        return groups[groupIndex].animations[selections[groupIndex].animationIndex].maxBpm;
+    }
+
+    uint16_t Controller::clampTempo(uint16_t bpm) const {
+        if (bpm < minBpm) {
+            return minBpm;
+        }
+        const uint16_t limit = tempoLimit();
+        return bpm > limit ? limit : bpm;
     }
 
     void Controller::setTempo(uint16_t bpm, uint32_t nowMs) {
         advanceTo(nowMs);
-        if (bpm < minBpm) {
-            bpm = minBpm;
-        }
-        if (bpm > tempoLimit()) {
-            bpm = tempoLimit();
-        }
-        tempo = bpm;
+        selections[groupIndex].bpm = clampTempo(bpm);
     }
 
     void Controller::render(uint32_t nowMs, Pixel* pixels, size_t count) {
@@ -155,7 +155,7 @@ namespace strip {
             return;
         }
         const auto& time = off ? blackoutFrame : playback;
-        const auto& animation = groups[groupIndex].animations[selectedAnimations[groupIndex]];
+        const auto& animation = groups[groupIndex].animations[selections[groupIndex].animationIndex];
         const uint8_t selectedMode = animation.firstMode + variation;
         switch (animation.renderer) {
             case Renderer::FullStrip:

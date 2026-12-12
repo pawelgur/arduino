@@ -1,4 +1,9 @@
 ## IDEAS to explore
+- control idea: main buttons to quickly switch between groups, extra button set to switch current animation within a group (without changing what's playing currently, so can select what to switch next to, ideally later set bpm also for next)
+    e.g. playing one main, switching to high intensity, then want to switch to different main right away
+    e.g. playing one main, want to switch to high intensity with low bpm to increase it during playtime [without backgroun bpm control would switch to last bpm setting for high intensity]
+
+
 - need more buttons to quickly switch without changing groups first
 - remember bpm setting per animation group?
 - setup an extended controller with IR remote + basic 8x8 led screen (to select group and a specific animation/variation by number)

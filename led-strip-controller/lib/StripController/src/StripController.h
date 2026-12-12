@@ -15,7 +15,8 @@ namespace strip {
     struct Command {
         enum Type : uint8_t {
             PreviousGroup, NextGroup, SelectGroup,
-            PreviousAnimation, NextAnimation, SelectAnimation, NextVariation, ToggleBlackout, Auxiliary
+            PreviousAnimation, NextAnimation, SelectAnimation, NextVariation,
+            ToggleBlackout, Auxiliary, ToggleBlackoutInstantly
         };
 
         Command() = default;
@@ -39,15 +40,20 @@ namespace strip {
         void render(uint32_t nowMs, Pixel* pixels, size_t count);
 
     private:
+        struct GroupSelection {
+            uint16_t bpm = 120;
+            uint8_t animationIndex = 0;
+        };
+
         void advanceTo(uint32_t nowMs);
+        uint16_t clampTempo(uint16_t bpm) const;
 
         Playback playback;
         Playback blackoutFrame;
         uint32_t lastMs;
-        uint16_t tempo = 120;
         uint16_t fadeRemainingMs = 0;
         uint8_t groupIndex = static_cast<uint8_t>(Group::Uncategorized);
-        uint8_t selectedAnimations[static_cast<uint8_t>(Group::Count)]{};
+        GroupSelection selections[static_cast<uint8_t>(Group::Count)]{};
         uint8_t variation = 0;
         bool off = false;
     };

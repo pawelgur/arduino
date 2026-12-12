@@ -80,6 +80,19 @@ namespace {
         assertFill(controller, 450, orange);
     }
 
+    // A lower playback limit leaves the saved group BPM available to faster animations.
+    void testGroupTempoLimit() {
+        Controller controller;
+        controller.apply({Command::SelectAnimation, 2}, 0);
+        controller.setTempo(600, 0);
+        controller.apply({Command::SelectAnimation, 3}, 100);
+        assertFill(controller, 250, orange);
+        controller.apply({Command::SelectAnimation, 2}, 400);
+        assertFill(controller, 449, orange);
+        assertFill(controller, 450, black);
+        assertFill(controller, 500, orange);
+    }
+
     // Uncategorized animation 3 stays dark through the first eighth of a beat and peaks halfway.
     void testFullStripPulse() {
         Controller controller;
@@ -98,7 +111,7 @@ namespace {
         }
     }
 
-    // Line selections keep their own motion rules and the live knob tempo.
+    // Background lines share their BPM and the first Post-drop selection starts at 120 BPM.
     void testMovingLineControls() {
         Controller controller;
         controller.apply(Command::forGroup(Group::Background), 100);
@@ -115,9 +128,9 @@ namespace {
         assertLine(frame, frameSize, 2, 20);
         controller.apply(Command::forGroup(Group::PostDrop), 1350);
         TEST_ASSERT_EQUAL_UINT16(1000, controller.tempoLimit());
-        assertFill(controller, 1850, black);
-        controller.render(2600, frame, frameSize);
-        assertLine(frame, frameSize, 5, 20);
+        assertFill(controller, 1600, black);
+        controller.render(1850, frame, frameSize);
+        assertLine(frame, frameSize, 10, 20);
     }
 
     // At a beat boundary the pattern shifts forward and starts a new tip at pixel zero.
@@ -351,6 +364,37 @@ namespace {
         assertLine(frame, frameSize, 2, 20);
     }
 
+    // Group navigation recalls the animation and BPM despite a different knob position.
+    void testGroupTempoRecall() {
+        Controller controller;
+        strip::TempoKnob knob;
+        uint16_t bpm = 0;
+        controller.apply({Command::SelectAnimation, 2}, 0);
+        TEST_ASSERT_TRUE(knob.read(610, controller.tempoLimit(), bpm));
+        TEST_ASSERT_EQUAL_UINT16(600, bpm);
+        controller.setTempo(bpm, 0);
+
+        controller.apply(Command::NextGroup, 100);
+        controller.apply({Command::SelectAnimation, 6}, 100);
+        TEST_ASSERT_FALSE(knob.read(610, controller.tempoLimit(), bpm));
+        TEST_ASSERT_TRUE(knob.read(269, controller.tempoLimit(), bpm));
+        TEST_ASSERT_EQUAL_UINT16(60, bpm);
+        controller.setTempo(bpm, 100);
+        controller.render(600, frame, frameSize);
+        assertLine(frame, frameSize, 10, 20);
+
+        controller.apply(Command::PreviousGroup, 600);
+        TEST_ASSERT_FALSE(knob.read(271, controller.tempoLimit(), bpm));
+        assertFill(controller, 649, orange);
+        assertFill(controller, 650, black);
+        assertFill(controller, 700, orange);
+
+        controller.apply(Command::forGroup(Group::Background), 750);
+        TEST_ASSERT_FALSE(knob.read(269, controller.tempoLimit(), bpm));
+        controller.render(1250, frame, frameSize);
+        assertLine(frame, frameSize, 10, 20);
+    }
+
     // Animation arrows wrap within one group and invalid digits preserve playback.
     void testAnimationNavigation() {
         Controller controller;
@@ -383,6 +427,24 @@ namespace {
         controller.apply(Command::ToggleBlackout, start + 750);
         assertFill(controller, start + 750, black);
         assertFill(controller, start + 1000, orange);
+    }
+
+    // Instant blackout preserves beat phase and can also cancel a remote fade.
+    void testInstantBlackout() {
+        Controller controller;
+        controller.apply({Command::SelectAnimation, 2}, 0);
+        assertFill(controller, 100, orange);
+        controller.apply(Command::ToggleBlackoutInstantly, 100);
+        assertFill(controller, 100, black);
+        assertFill(controller, 500, black);
+        controller.apply(Command::ToggleBlackoutInstantly, 575);
+        assertFill(controller, 575, orange);
+        assertFill(controller, 750, black);
+
+        controller.apply(Command::ToggleBlackout, 1000);
+        assertFill(controller, 1100, {77, 21, 0});
+        controller.apply(Command::ToggleBlackoutInstantly, 1100);
+        assertFill(controller, 1100, orange);
     }
 
     // A second press cancels the fade and restores the current variation and beat phase.
@@ -570,6 +632,8 @@ namespace {
         TEST_ASSERT_TRUE(knob.read(1022, strip::maxPulseBpm, bpm));
         TEST_ASSERT_TRUE(knob.read(1023, strip::maxPulseBpm, bpm));
         TEST_ASSERT_EQUAL_UINT16(200, bpm);
+        TEST_ASSERT_FALSE(knob.read(1023, strip::maxBlinkBpm, bpm));
+        TEST_ASSERT_TRUE(knob.read(1019, strip::maxBlinkBpm, bpm));
         TEST_ASSERT_TRUE(knob.read(1023, strip::maxBlinkBpm, bpm));
         TEST_ASSERT_EQUAL_UINT16(1000, bpm);
         TEST_ASSERT_TRUE(knob.read(0, strip::maxPulseBpm, bpm));
@@ -586,11 +650,14 @@ int main() {
     RUN_TEST(testFullStripSelection);
     RUN_TEST(testLiveTempo);
     RUN_TEST(testFastBlink);
+    RUN_TEST(testGroupTempoLimit);
     RUN_TEST(testFullStripPulse);
     RUN_TEST(testGroupNavigation);
     RUN_TEST(testGroupRecall);
+    RUN_TEST(testGroupTempoRecall);
     RUN_TEST(testAnimationNavigation);
     RUN_TEST(testBlackoutFade);
+    RUN_TEST(testInstantBlackout);
     RUN_TEST(testBlackoutAndWake);
     RUN_TEST(testFadingSegments);
     RUN_TEST(testCenterFades);

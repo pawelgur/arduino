@@ -8,7 +8,7 @@ namespace board {
     constexpr uint8_t backgroundPin = 7;
     constexpr uint8_t preDropPin = 8;
     constexpr uint8_t postDropPin = 9;
-    constexpr uint8_t uncategorizedPin = 10;
+    constexpr uint8_t blackoutPin = 10;
     constexpr uint8_t dataPin = 12;
     constexpr uint8_t tempoPin = A0;
     // B10K potentiometer reserved for future use. ATmega328P PC1/ADC1 (ADMUX MUX[3:0] = 0001).

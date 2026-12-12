@@ -61,10 +61,9 @@ namespace strip {
         const int16_t movement = raw - accepted;
         const bool atEnd = raw == 0 || raw == maxSample;
         const bool withinDeadband = movement == 0 || (!atEnd && movement > -deadband && movement < deadband);
-        if (accepted >= 0 && limit == previousLimit && withinDeadband) {
+        if (accepted >= 0 && withinDeadband) {
             return false;
         }
-        previousLimit = limit;
         accepted = raw;
         bpm = minBpm + (uint32_t(raw) * (limit - minBpm) + maxSample / 2) / maxSample;
         return true;

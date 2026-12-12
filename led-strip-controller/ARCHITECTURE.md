@@ -14,7 +14,7 @@ The Arduino Uno R3 drives a 5 V WS2812/NeoPixel-compatible RGB strip (GRB) and r
 | `D7` | One contact of the **B** button | Digital input |
 | `D8` | One contact of the **P** button | Digital input |
 | `D9` | One contact of the **D** button | Digital input |
-| `D10` | One contact of the **U** button | Digital input |
+| `D10` | One contact of the **Blackout** button | Digital input |
 | `D12` | LED strip `DIN` through a series resistor | Digital output |
 | `A0` | Tempo potentiometer wiper (center terminal) | Analog input |
 | `A1` | B10K (10 kΩ linear) potentiometer wiper (center terminal) | Reserved analog input |
@@ -74,16 +74,20 @@ In `B:1`, line width and gap are rounded to the nearest pixel. The current 60-pi
 | D7 | Select **B** Background. |
 | D8 | Select **P** High intensity pre-drop. |
 | D9 | Select **D** High intensity post-drop. |
-| D10 | Select **U** Uncategorized. |
+| D10 | Black out the strip immediately. Press again to show the current animation. |
 | IR Up / Down | Select the previous / next group in `B → P → D → U` order, wrapping at both ends. |
 | IR `1`–`9` | Select that animation number in the current group. Numbers outside the group's range have no effect. |
 | IR Left / Right | Select the previous / next animation in the current group, wrapping at both ends. |
 | IR `*` | Cycle through the current animation's variations. With one look or with the strip off, `*` has no effect. |
 | IR `#` | Reserved auxiliary command. |
-| IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the same animation and variation immediately. Playback timing continues during blackout. |
-| A0 knob | Set BPM in tempo-controlled animations. |
+| IR `0` | Hold the current pattern and fade it to black over 500 ms. Press again to show the current animation immediately. |
+| A0 knob | Turn to set the current group's BPM using the active animation's range. |
 
-Startup selects `U:1`. Each group starts with animation 1 and remembers its last selected animation number until the Uno resets. Selecting a group recalls that animation. Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
+D10 and IR `0` toggle the same blackout state. Playback timing continues during blackout, and waking restores the current animation and variation. Use IR Up or Down to select Uncategorized.
+
+Startup selects `U:1`. Each group starts with animation 1 and 120 BPM. The first knob reading sets Uncategorized's BPM. Each group remembers its last selected animation and BPM until the Uno resets. Switching groups recalls both settings. An animation with a lower BPM limit plays at that limit when the saved BPM is higher. Turning the knob saves a new BPM for the active group.
+
+Selecting a group or animation turns the strip on and restarts playback in the animation's default variation. Cycling variations keeps the current beat phase and elapsed motion time.
 
 Press the physical **B** button or navigate to Background with IR Up or Down. In Background, press **1** for double-faded moving lines or **6** for the original moving line. IR Left wraps from `B:1` to `B:6`, and IR Right wraps from `B:6` to `B:1`.
 
@@ -107,7 +111,7 @@ flowchart LR
 | Part | Owns | Contract |
 | --- | --- | --- |
 | Input adapters | Pin reads, button debouncing, IR decoding, knob calibration and jitter filtering | Emit group, animation, variation, auxiliary and blackout commands and map the knob to tempo. A held button produces one action. |
-| Control | The animation catalog, current group, last animation per group and validated live parameters | Resolve commands into one consistent set of values for a frame. Keep tempo within the active animation’s supported range. Choose a valid default at startup. |
+| Control | The animation catalog, current group, last animation and BPM per group, and validated live parameters | Resolve commands into one consistent set of values for a frame. Keep playback tempo within the active animation’s supported range. Choose a valid default at startup. |
 | Playback timing | Previous timestamp, time within the animation, whole beats and fractional beat phase | Accept an explicit millisecond timestamp. Give all effects in a frame the same time sample. |
 | Renderer | Pattern geometry, color and intensity calculations | Fill a caller-owned view of consecutive RGB pixels. Its length defines the drawable strip. Index zero is the logical start. Each channel is an unsigned byte. |
 | Output adapter | Physical configuration, driver buffer, wire order and transmission | Accept a completed frame of the configured length and present it once. Logical red stays red regardless of the strip's wire order. |

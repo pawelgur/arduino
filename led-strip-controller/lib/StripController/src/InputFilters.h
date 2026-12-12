@@ -19,12 +19,11 @@ namespace strip {
 
     class TempoKnob {
     public:
-        // Accept the initial sample, then require movement outside the ADC deadband.
+        // Accept the initial sample, then require knob movement even if the limit changes.
         bool read(uint16_t sample, uint16_t limit, uint16_t& bpm);
 
     private:
         int16_t accepted = -1;
-        uint16_t previousLimit = 0;
     };
 
 }

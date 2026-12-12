@@ -88,6 +88,7 @@ namespace {
         assertFirstLit(60, 1);
 
         controller.apply(Command::forGroup(Group::PreDrop), 60);
+        controller.setTempo(1000, 60);
         assertFirstLit(120, 3);
         controller.apply(Command::NextVariation, 120);
         assertFirstLit(120, 6);
